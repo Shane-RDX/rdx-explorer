@@ -28,6 +28,18 @@ The build lands in `src-tauri/target/release/`:
 - `bundle/nsis/RDX Explorer_<version>_x64-setup.exe` — installer
 - `bundle/msi/…` — MSI installer
 
+## Build on GitHub (no local tools needed)
+
+- **Test build:** Actions → **Build Windows** → **Run workflow**. When it finishes, download **rdx-explorer-windows** from the run's Artifacts (kept 90 days).
+- **Release:** bump `version` in `src-tauri/tauri.conf.json` and `package.json`, commit, then tag and push:
+  ```
+  git tag v0.1.0
+  git push origin v0.1.0
+  ```
+  The exe and installers are attached to a new release on the **Releases** page.
+
+The exe isn't code-signed, so Windows SmartScreen will warn on first run — click **More info → Run anyway**.
+
 You can also open `src/index.html` straight in a browser to try the UI in demo mode (sample files, no real drives).
 
 ## Layout
