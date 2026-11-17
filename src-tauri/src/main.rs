@@ -38,7 +38,6 @@ struct InitInfo {
 }
 
 const FILE_ATTRIBUTE_HIDDEN: u32 = 0x2;
-const FILE_ATTRIBUTE_SYSTEM: u32 = 0x4;
 const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
 
 fn wide(s: &str) -> Vec<u16> {
@@ -138,6 +137,7 @@ async fn drives() -> Vec<Drive> {
 }
 
 mod defexp;
+mod places;
 mod shell;
 mod term;
 
@@ -282,7 +282,9 @@ async fn list_dir(path: String) -> Result<Vec<Entry>, String> {
             dir,
             size: if dir { 0 } else { md.len() },
             mtime,
-            hidden: attrs & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM) != 0,
+            // Like File Explorer: only the Hidden flag hides. Cloud folders (Autodesk Desktop
+            // Connector, OneDrive) are often System-only and must stay visible.
+            hidden: attrs & FILE_ATTRIBUTE_HIDDEN != 0,
         });
     }
     Ok(out)
@@ -599,7 +601,7 @@ fn main() {
             read_text, dir_size, watch_dirs, shell_menu, properties, network_drive_dialog, open_terminal, make_file,
             term::term_open, term::term_write, term::term_resize, term::term_close,
             defexp::default_explorer_status, defexp::set_open_folders, defexp::set_win_e,
-            defexp::repair_default_explorer
+            defexp::repair_default_explorer, places::cloud_places
         ])
         .run(tauri::generate_context!())
         .expect("error while running RDX Explorer");

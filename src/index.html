@@ -649,6 +649,7 @@ const API = TAURI ? (() => {
     setFolders: on => inv('set_open_folders', {on}),
     setWinE: on => inv('set_win_e', {on}),
     repairDefault: () => inv('repair_default_explorer'),
+    cloudPlaces: () => inv('cloud_places'),
     on: (name, fn) => window.__TAURI__.event.listen(name, e => fn(e.payload)),
     fileSrc: path => window.__TAURI__.core.convertFileSrc(path),
   };
@@ -1057,6 +1058,8 @@ function sidebar() {
   }).join('');
   let h = sideSec('fav', 'Favourites', fav, `<button class="icon-btn sm" data-act="newgroup" title="New group">${ic('plus')}</button>`);
   h += sideSec('quick', 'Quick access', q.map(([i, l, p]) => nav(p, ic(i), l)).join(''));
+  // Cloud and app folders Windows shows at the top of File Explorer (Autodesk Desktop Connector, OneDrive…).
+  if (CLOUD.length) h += sideSec('cloud', 'Cloud', CLOUD.map(c => nav(c.p, CLOUD_ICON[c.kind] || CLOUD_ICON.cloud, c.name)).join(''));
   h += sideSec('drives', 'Drives', Object.values(DRIVES).filter(d => !d.network).map(driveBtn).join(''));
   const net = Object.values(DRIVES).filter(d => d.network).map(driveBtn).join('')
     + S.netLocs.map((p, i) => nav(p, ic('server'), p.length === 1 ? p[0].slice(2) : `${p.at(-1)} on ${p[0].slice(2)}`, `data-net="${i}"`)).join('')
@@ -1072,6 +1075,16 @@ function sideSec(id, title, body, actions = '') {
   return `<div class="side-sec"><div class="side-h"><button class="sec-t" data-act="sec" data-k="${id}">${ic(c ? 'chevR' : 'chevD')}${title}</button><span>${actions}</span></div>${c ? '' : body}</div>`;
 }
 const UI = {netAdding:false, renamingGroup:null};
+let CLOUD = []; // [{name, kind, p: path array}] from the backend's cloud_places
+const CLOUD_ICON = {
+  onedrive: `<svg class="i" viewBox="0 0 24 24" style="stroke:none"><path fill="#0f78d4" d="M9.6 9.2a5.4 5.4 0 0 1 9.6 2.1A4 4 0 0 1 19 19H7.3a4.3 4.3 0 0 1-.5-8.6 5.4 5.4 0 0 1 2.8-1.2z"/></svg>`,
+  autodesk: `<svg class="i" viewBox="0 0 24 24" style="stroke:none"><rect x="3" y="3" width="18" height="18" rx="4" fill="#f26722"/><path fill="#fff" d="M9 7h7v2.4h-4.4v2h3.9v2.4h-3.9V17H9z"/></svg>`,
+  cloud: `<svg class="i" viewBox="0 0 24 24" style="stroke:none"><path fill="#8a94a6" d="M9.6 9.2a5.4 5.4 0 0 1 9.6 2.1A4 4 0 0 1 19 19H7.3a4.3 4.3 0 0 1-.5-8.6 5.4 5.4 0 0 1 2.8-1.2z"/></svg>`,
+};
+function loadCloud() {
+  if (!API.cloudPlaces) return;
+  API.cloudPlaces().then(list => { CLOUD = list.map(c => ({name: c.name, kind: c.kind, p: splitPath(c.path)})).filter(c => c.p.length && isRoot(c.p[0])); render(); }).catch(() => {});
+}
 function pinFolder(path, gid) { const g = S.groups.find(x => x.id === gid) || S.groups[0]; if (!g.items.some(p => keyOf(p) === keyOf(path))) g.items.push([...path]); g.collapsed = false; S.collapsed.fav = false; render(); toast(`Pinned <b>${esc(path.length === 1 ? rootLabel(path[0]) : path.at(-1))}</b> to ${esc(g.name)}`, 'star'); }
 function unpin(gid, i) { const g = S.groups.find(x => x.id === gid); if (g) { g.items.splice(i, 1); render(); } }
 function newGroup() { const g = {id: uid('g'), name: 'New group', items: [], collapsed: false}; S.groups.push(g); S.collapsed.fav = false; UI.renamingGroup = g.id; render(); }
@@ -1949,6 +1962,7 @@ API.init().then(info => {
   if (info.start) { const p = splitPath(info.start); if (p.length && isRoot(p[0])) { go(activeTab(), p); } }
   render();
   if (TAURI) API.defStatus().then(defexpApply).catch(() => {});
+  loadCloud();
   // Already running and asked again: a folder opens in a new tab, plain Win+E just brings the window forward.
   API.on('open-path', path => { if (!path) return; const p = splitPath(path); if (p.length && isRoot(p[0])) { addTab(S.active, p); toast(`Opened ${esc(p.at(-1))}`, 'folder'); } });
   setTimeout(() => toast(API.demo ? 'Demo mode — sample files. Run the desktop app to browse your real drives.' : 'Welcome to <b>RDX Explorer</b> — press <kbd>Ctrl K</kbd> to get around', 'zap'), 500);
