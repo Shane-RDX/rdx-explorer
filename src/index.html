@@ -1628,6 +1628,7 @@ const paneOf = el => el.closest('[data-pane]')?.dataset.pane;
 document.addEventListener('mousedown', e => {
   if (!e.target.closest('#ctx')) hideCtx();
   const pid = e.target.closest('#app') && paneOf(e.target);
+  clearTimeout(SLOW.timer); SLOW.wasActive = !!pid && pid === S.active;
   if (pid && pid !== S.active) { S.active = pid; renderChrome(); }
   if (e.button === 0 && e.target.closest('[data-railgrip]')) return startRailDrag(e);
   const g = e.target.closest('[data-gutter]'); if (g && e.button === 0 && !e.target.closest('button')) startGutter(e, g);
@@ -1728,6 +1729,21 @@ function onItemClick(e, el, pid) {
   const tab = cur(S.panes[pid]), name = el.dataset.item, col = +el.dataset.col, colPath = tab.path.slice(0, col + 1), node = getNode([...colPath, name]);
   if (!node) return;
   if (e.detail >= 2 && !e.ctrlKey && !e.shiftKey) return openItem(pid, colPath, name);
+  // Slow second click on the name of the only selected item → rename, like File Explorer.
+  // Waits out the double-click time so a double-click still opens instead.
+  const plain = !e.ctrlKey && !e.shiftKey && !e.metaKey && !e.altKey;
+  // In columns view an open folder counts as selected: it's the next column's path, not in sel.
+  const isSel = t => col === t.path.length - 1 ? t.sel.length === 1 && t.sel[0] === name
+    : t.view === 'columns' && col === t.path.length - 2 && t.path.at(-1) === name && !t.sel.length;
+  if (plain && SLOW.wasActive && e.target.closest('.nm,.tname') && isSel(tab) && Date.now() - SLOW.at > 400) {
+    SLOW.timer = setTimeout(() => {
+      const t = cur(S.panes[pid]); if (t !== tab || t.renaming || !isSel(t)) return;
+      if (col !== t.path.length - 1) go(t, colPath);
+      t.sel = [name]; t.renaming = name; render();
+    }, 500);
+    return;
+  }
+  SLOW.at = Date.now();
   if (tab.view === 'columns') {
     if (node.type === 'dir') { go(tab, [...colPath, name]); }
     else { if (col !== tab.path.length - 1) go(tab, colPath); tab.sel = e.ctrlKey && col === tab.path.length - 1 ? toggleIn(tab.sel, name) : [name]; }
@@ -1738,6 +1754,9 @@ function onItemClick(e, el, pid) {
   else tab.sel = [name];
   updateSelection(pid);
 }
+const SLOW = {timer: 0, at: 0, wasActive: false};
+document.addEventListener('keydown', () => clearTimeout(SLOW.timer), true);
+document.addEventListener('wheel', () => clearTimeout(SLOW.timer), {passive: true});
 const toggleIn = (arr, v) => arr.includes(v) ? arr.filter(x => x !== v) : [...arr, v];
 
 // Middle-click a tab to close it, like a browser.
