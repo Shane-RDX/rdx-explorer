@@ -26,7 +26,6 @@ A multi-pane file explorer for Windows, built with [Tauri](https://tauri.app) (R
 The build lands in `src-tauri/target/release/`:
 - `rdx-explorer.exe` — portable app
 - `bundle/nsis/RDX Explorer_<version>_x64-setup.exe` — installer
-- `bundle/msi/…` — MSI installer
 
 ## Build on GitHub (no local tools needed)
 
@@ -53,6 +52,16 @@ You can also open `src/index.html` straight in a browser to try the UI in demo m
 | `src-tauri/src/shell.rs` | Windows right-click menu and Properties |
 | `src-tauri/src/term.rs` | Built-in terminal (ConPTY) |
 | `src-tauri/src/defexp.rs` | "Replace File Explorer" (Win+E and folder opening) |
+
+## Replace File Explorer
+
+Customise → Windows has two switches: **Open folders and drives in RDX Explorer**, and **Also take over Win+E** (off by default, needs the first one). They can only be turned on from an **installed** copy (the setup exe), never a portable or OneDrive copy, because Windows breaks if the registered exe is moved or deleted.
+
+Safety nets: every start repairs a registration that points at a missing exe; the uninstaller undoes the takeover; and `rdx-explorer.exe --unregister-default` undoes it from a command line without opening a window.
+
+## If folders won't open
+
+If double-clicking folders, drives or Win+E shows **"Application not found"** or File Explorer hangs on "Working on it…", double-click **[tools/restore-file-explorer.reg](tools/restore-file-explorer.reg)** and accept the prompt. It puts folders, drives and Win+E back to the normal File Explorer with no app, admin or install needed. (It also clears any default another app such as OneCommander had saved; turn that app's setting on again afterwards.)
 
 ## Syncing between computers
 

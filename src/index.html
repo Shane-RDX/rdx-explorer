@@ -646,7 +646,9 @@ const API = TAURI ? (() => {
     termResize: (id, cols, rows) => inv('term_resize', {id, cols, rows}),
     termClose: id => inv('term_close', {id}),
     defStatus: () => inv('default_explorer_status'),
-    setDefault: on => inv('set_default_explorer', {on}),
+    setFolders: on => inv('set_open_folders', {on}),
+    setWinE: on => inv('set_win_e', {on}),
+    repairDefault: () => inv('repair_default_explorer'),
     on: (name, fn) => window.__TAURI__.event.listen(name, e => fn(e.payload)),
     fileSrc: path => window.__TAURI__.core.convertFileSrc(path),
   };
@@ -685,7 +687,32 @@ const API = TAURI ? (() => {
 /* ================= folder cache =================
    Rendering is synchronous; folders load in the background and trigger a re-render. */
 let DRIVES = {}, HOME = ['C:'], KNOWN = [];
-const DEFEXP = {on: false, stale: false, busy: false}; // "Replace File Explorer" state, read from the registry
+// "Replace File Explorer" state, read from the registry by the backend (see defexp.rs).
+const DEFEXP = {folders: false, win_e: false, registered: null, registered_ok: true, stale: false, other: null, blocked: null, busy: false};
+function defexpApply(st) {
+  Object.assign(DEFEXP, st);
+  if (st && st.notice) toast(esc(st.notice), 'zap', 'OK', () => {});
+}
+/** Settings → Windows: the two takeover switches, what Windows will run, and a Fix button when it's broken. */
+function defexpHTML() {
+  const d = DEFEXP, busy = d.busy ? 'disabled' : '';
+  const swb = (act, on, dis) => `<button class="switch ${on ? 'on' : ''}" data-act="${act}" ${busy || dis ? 'disabled' : ''}></button>`;
+  // A portable copy may always turn things OFF, never on.
+  const foldersDis = d.blocked && !d.folders, winDis = !d.folders || (d.blocked && !d.win_e);
+  let path = '';
+  if (d.registered) path = d.registered_ok
+    ? `<div class="dr-note">Windows runs: <code style="word-break:break-all">${esc(d.registered)}</code>${d.stale ? '<br><b style="color:#e5a00d">That’s a different copy from this one.</b>' : ''}</div>`
+    : `<div class="dr-note" style="color:#e5484d"><b>Missing:</b> <code style="word-break:break-all">${esc(d.registered)}</code><br>Folders won’t open until this is fixed.</div>
+       <button class="btn grow" data-act="defexpfix" ${busy}>${ic('refresh')}Fix</button>`;
+  return `<div class="dr-sec"><h3>Windows</h3>
+    <div class="field"><label>Open folders and drives in RDX Explorer</label>${swb('defexp', d.folders, foldersDis)}</div>
+    <div class="field"><label>Also take over <kbd>Win</kbd> + <kbd>E</kbd></label>${swb('defexpwin', d.win_e, winDis)}</div>
+    ${d.blocked && !d.folders ? `<div class="dr-note" style="color:#e5a00d">${esc(d.blocked)}</div>` : ''}
+    ${path}
+    <div class="dr-note">Folders and drives opened from the desktop, Start or other apps open here instead of File Explorer. Win+E is separate and needs the first switch on.
+      ${d.other ? ` <b>${esc(d.other)}</b> has Win+E right now.` : ''}
+      Your account only, no admin needed. Turning off gives everything back to whatever had it before.</div></div>`;
+}
 const CACHE = new Map(), TEXT = new Map();
 const keyOf = p => p.join('/');
 let _rq = 0; const scheduleRender = () => { if (!_rq) _rq = requestAnimationFrame(() => { _rq = 0; render(); }); };
@@ -1365,13 +1392,7 @@ function renderSettings() {
     ${sw('showHidden', 'Show hidden files')}
     ${TAURI ? sw('nativeMenu', 'Windows right-click menu') : ''}
     ${TAURI ? '<div class="dr-note">Hold <kbd>Shift</kbd> while right-clicking to get the other menu.</div>' : ''}</div>
-  ${TAURI ? `<div class="dr-sec"><h3>Windows</h3>
-    <div class="field"><label>Replace File Explorer</label><button class="switch ${DEFEXP.on ? 'on' : ''}" data-act="defexp" ${DEFEXP.busy ? 'disabled' : ''}></button></div>
-    <div class="dr-note">${DEFEXP.on
-      ? (DEFEXP.stale ? '<b style="color:#e5484d">Pointing at a different copy of RDX Explorer.</b> Turn it off and on again to use this one.' : '<b>On.</b> <kbd>Win</kbd> + <kbd>E</kbd>, and opening any folder or drive, now open RDX Explorer.')
-      : '<kbd>Win</kbd> + <kbd>E</kbd>, and opening folders or drives from the desktop, Start or other apps, will open RDX Explorer instead.' +
-        (DEFEXP.other ? ` <b>${esc(DEFEXP.other)}</b> has these right now.` : '')}
-      Your account only, no admin needed. Turning it off gives them back to whatever had them before.</div></div>` : ''}
+  ${TAURI ? defexpHTML() : ''}
   <div class="dr-sec" style="border:0;display:flex;gap:8px"><button class="btn grow" data-act="reset">${ic('refresh')}Reset everything</button></div>`;
 }
 
@@ -1663,9 +1684,20 @@ document.addEventListener('click', e => {
       case 'closesettings': closeSettings(); return;
       case 'toggle': S.settings[a.dataset.k] = !S.settings[a.dataset.k]; render(); return;
       case 'defexp': {
-        if (DEFEXP.busy) return; const want = !DEFEXP.on; DEFEXP.busy = true; renderSettings();
-        API.setDefault(want).then(st => { Object.assign(DEFEXP, st); toast(want ? 'RDX Explorer now replaces File Explorer — try <kbd>Win</kbd> + <kbd>E</kbd>' : 'Windows File Explorer is back as the default', want ? 'zap' : 'refresh'); })
+        if (DEFEXP.busy) return; const want = !DEFEXP.folders; DEFEXP.busy = true; renderSettings();
+        API.setFolders(want).then(st => { defexpApply(st); toast(want ? 'Folders and drives now open in RDX Explorer' : 'Folders, drives and Win+E are back to File Explorer', want ? 'zap' : 'refresh'); })
           .catch(fail).finally(() => { DEFEXP.busy = false; renderSettings(); });
+        return;
+      }
+      case 'defexpwin': {
+        if (DEFEXP.busy) return; const want = !DEFEXP.win_e; DEFEXP.busy = true; renderSettings();
+        API.setWinE(want).then(st => { defexpApply(st); toast(want ? '<kbd>Win</kbd> + <kbd>E</kbd> now opens RDX Explorer' : '<kbd>Win</kbd> + <kbd>E</kbd> is handed back', want ? 'zap' : 'refresh'); })
+          .catch(fail).finally(() => { DEFEXP.busy = false; renderSettings(); });
+        return;
+      }
+      case 'defexpfix': {
+        if (DEFEXP.busy) return; DEFEXP.busy = true; renderSettings();
+        API.repairDefault().then(defexpApply).catch(fail).finally(() => { DEFEXP.busy = false; renderSettings(); });
         return;
       }
       case 'reset': try { localStorage.removeItem('rdx-explorer:v1'); } catch (er) {} initState(); renderSettings(); render(); toast('Reset to defaults', 'refresh'); return;
@@ -1916,7 +1948,7 @@ API.init().then(info => {
   // Launched on a folder (folder double-click with "Replace File Explorer" on): show it in the active pane.
   if (info.start) { const p = splitPath(info.start); if (p.length && isRoot(p[0])) { go(activeTab(), p); } }
   render();
-  if (TAURI) API.defStatus().then(st => Object.assign(DEFEXP, st)).catch(() => {});
+  if (TAURI) API.defStatus().then(defexpApply).catch(() => {});
   // Already running and asked again: a folder opens in a new tab, plain Win+E just brings the window forward.
   API.on('open-path', path => { if (!path) return; const p = splitPath(path); if (p.length && isRoot(p[0])) { addTab(S.active, p); toast(`Opened ${esc(p.at(-1))}`, 'folder'); } });
   setTimeout(() => toast(API.demo ? 'Demo mode — sample files. Run the desktop app to browse your real drives.' : 'Welcome to <b>RDX Explorer</b> — press <kbd>Ctrl K</kbd> to get around', 'zap'), 500);

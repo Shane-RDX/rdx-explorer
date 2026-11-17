@@ -570,6 +570,17 @@ async fn read_text(path: String) -> Result<String, String> {
 }
 
 fn main() {
+    // Undo "Replace File Explorer" with no window: used by the uninstaller and from a command line.
+    // Must run before the single-instance plugin, which would otherwise hand it to a running copy.
+    if std::env::args().any(|a| a.eq_ignore_ascii_case("--unregister-default")) {
+        std::process::exit(match defexp::unregister_all() {
+            Ok(()) => 0,
+            Err(_) => 1,
+        });
+    }
+    // Never leave Windows pointing at a missing exe: repair or remove a broken takeover first.
+    defexp::heal_on_start();
+
     tauri::Builder::default()
         // A second launch (Win+E, a folder double-click) hands its folder to the running window instead.
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
@@ -587,7 +598,8 @@ fn main() {
             init, drives, list_dir, open_path, reveal, rename_path, make_dir, trash_paths, transfer,
             read_text, dir_size, watch_dirs, shell_menu, properties, network_drive_dialog, open_terminal, make_file,
             term::term_open, term::term_write, term::term_resize, term::term_close,
-            defexp::default_explorer_status, defexp::set_default_explorer
+            defexp::default_explorer_status, defexp::set_open_folders, defexp::set_win_e,
+            defexp::repair_default_explorer
         ])
         .run(tauri::generate_context!())
         .expect("error while running RDX Explorer");
