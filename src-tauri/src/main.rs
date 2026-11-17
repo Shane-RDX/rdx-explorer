@@ -1,0 +1,594 @@
+// RDX Explorer — native backend.
+// Every command takes and returns plain Windows paths ("C:\\Users\\me").
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+use serde::Serialize;
+use std::fs;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::{Instant, UNIX_EPOCH};
+use tauri::{AppHandle, Emitter, State};
+
+#[derive(Serialize)]
+struct Entry {
+    name: String,
+    dir: bool,
+    size: u64,
+    mtime: f64,
+    hidden: bool,
+}
+
+#[derive(Serialize)]
+struct Drive {
+    name: String,
+    label: String,
+    total: u64,
+    free: u64,
+    kind: String,
+}
+
+#[derive(Serialize)]
+struct InitInfo {
+    drives: Vec<Drive>,
+    home: String,
+    known: Vec<(String, String)>,
+    /// Folder this launch was asked to open (folder double-click / "Open in RDX Explorer").
+    start: Option<String>,
+}
+
+const FILE_ATTRIBUTE_HIDDEN: u32 = 0x2;
+const FILE_ATTRIBUTE_SYSTEM: u32 = 0x4;
+const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
+
+fn wide(s: &str) -> Vec<u16> {
+    use std::os::windows::ffi::OsStrExt;
+    std::ffi::OsStr::new(s).encode_wide().chain(Some(0)).collect()
+}
+
+fn list_drives() -> Vec<Drive> {
+    use windows_sys::Win32::Storage::FileSystem::{
+        GetDiskFreeSpaceExW, GetDriveTypeW, GetLogicalDrives, GetVolumeInformationW,
+    };
+    let mut out = Vec::new();
+    let mask = unsafe { GetLogicalDrives() };
+    for i in 0..26u32 {
+        if mask & (1 << i) == 0 {
+            continue;
+        }
+        let letter = (b'A' + i as u8) as char;
+        let root = format!("{letter}:\\");
+        let w = wide(&root);
+        let kind = match unsafe { GetDriveTypeW(w.as_ptr()) } {
+            2 => "removable",
+            3 => "fixed",
+            4 => "network",
+            5 => "cdrom",
+            6 => "ram",
+            _ => "unknown",
+        };
+        let mut name_buf = [0u16; 261];
+        let ok = unsafe {
+            GetVolumeInformationW(
+                w.as_ptr(),
+                name_buf.as_mut_ptr(),
+                name_buf.len() as u32,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                0,
+            )
+        };
+        let mut label = String::new();
+        if ok != 0 {
+            let end = name_buf.iter().position(|&c| c == 0).unwrap_or(0);
+            label = String::from_utf16_lossy(&name_buf[..end]);
+        }
+        let (mut free, mut total) = (0u64, 0u64);
+        unsafe {
+            GetDiskFreeSpaceExW(w.as_ptr(), &mut free, &mut total, std::ptr::null_mut());
+        }
+        // Skip empty optical drives / card readers with no media.
+        if total == 0 && (kind == "cdrom" || kind == "removable") {
+            continue;
+        }
+        if label.is_empty() {
+            label = match kind {
+                "fixed" => "Local Disk",
+                "network" => "Network Drive",
+                "removable" => "USB Drive",
+                "cdrom" => "DVD Drive",
+                _ => "Drive",
+            }
+            .to_string();
+        }
+        out.push(Drive { name: format!("{letter}:"), label, total, free, kind: kind.into() });
+    }
+    out
+}
+
+#[tauri::command]
+async fn init() -> InitInfo {
+    let s = |p: Option<PathBuf>| p.map(|p| p.to_string_lossy().into_owned());
+    let mut known = Vec::new();
+    for (name, p) in [
+        ("Desktop", dirs::desktop_dir()),
+        ("Documents", dirs::document_dir()),
+        ("Downloads", dirs::download_dir()),
+        ("Pictures", dirs::picture_dir()),
+        ("Music", dirs::audio_dir()),
+        ("Videos", dirs::video_dir()),
+    ] {
+        if let Some(p) = s(p) {
+            known.push((name.to_string(), p));
+        }
+    }
+    InitInfo {
+        drives: list_drives(),
+        home: s(dirs::home_dir()).unwrap_or_else(|| "C:\\".into()),
+        known,
+        start: defexp::start_path(&std::env::args().collect::<Vec<_>>()),
+    }
+}
+
+#[tauri::command]
+async fn drives() -> Vec<Drive> {
+    list_drives()
+}
+
+mod defexp;
+mod shell;
+mod term;
+
+/// Runs `f` on the UI thread with the window handle and waits for the result.
+async fn on_ui<R: Send + 'static>(
+    window: &tauri::WebviewWindow,
+    f: impl FnOnce(windows::Win32::Foundation::HWND) -> R + Send + 'static,
+) -> Result<R, String> {
+    let raw = window.hwnd().map_err(|e| e.to_string())?.0 as isize;
+    let (tx, rx) = std::sync::mpsc::channel();
+    window
+        .run_on_main_thread(move || {
+            let _ = tx.send(f(windows::Win32::Foundation::HWND(raw as *mut core::ffi::c_void)));
+        })
+        .map_err(|e| e.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || rx.recv().map_err(|e| e.to_string()))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// The real Windows right-click menu. Returns the chosen verb ("" if none known, null if dismissed).
+#[tauri::command]
+async fn shell_menu(window: tauri::WebviewWindow, paths: Vec<String>, background: bool) -> Result<Option<String>, String> {
+    on_ui(&window, move |hwnd| shell::context_menu(hwnd, &paths, background).map_err(|e| e.message()))
+        .await?
+}
+
+#[tauri::command]
+async fn properties(window: tauri::WebviewWindow, path: String) -> Result<(), String> {
+    on_ui(&window, move |hwnd| shell::properties(hwnd, &path)).await.map(|_| ())
+}
+
+/// Windows' own "Map network drive" / "Disconnect network drive" dialogs.
+#[tauri::command]
+async fn network_drive_dialog(window: tauri::WebviewWindow, disconnect: bool) -> Result<(), String> {
+    use windows_sys::Win32::NetworkManagement::WNet::{WNetConnectionDialog, WNetDisconnectDialog};
+    on_ui(&window, move |hwnd| unsafe {
+        let h = hwnd.0 as _;
+        if disconnect { WNetDisconnectDialog(h, 1) } else { WNetConnectionDialog(h, 1) }
+    })
+    .await
+    .map(|_| ())
+}
+
+#[tauri::command]
+async fn open_terminal(path: String, shell: Option<String>) -> Result<(), String> {
+    use std::process::Command;
+    // Plain "open terminal" uses Windows Terminal's default profile; a named shell opens that shell.
+    let exe = match shell.as_deref() {
+        Some("cmd") => Some("cmd.exe"),
+        Some("pwsh") => Some("pwsh.exe"),
+        Some("powershell") => Some("powershell.exe"),
+        _ => None,
+    };
+    let mut wt = Command::new("wt.exe");
+    wt.args(["-d", &path]);
+    if let Some(e) = exe {
+        wt.arg(e);
+    }
+    if wt.spawn().is_ok() {
+        return Ok(());
+    }
+    let exe = exe.unwrap_or("powershell.exe");
+    let mut c = Command::new(exe);
+    if exe != "cmd.exe" {
+        c.arg("-NoExit");
+    }
+    c
+        .current_dir(&path)
+        .creation_flags_new_console()
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+trait NewConsole {
+    fn creation_flags_new_console(&mut self) -> &mut Self;
+}
+impl NewConsole for std::process::Command {
+    fn creation_flags_new_console(&mut self) -> &mut Self {
+        use std::os::windows::process::CommandExt;
+        self.creation_flags(0x0000_0010) // CREATE_NEW_CONSOLE
+    }
+}
+
+/// Shared folders on a server (for paths like \\server).
+fn list_shares(server: &str) -> Result<Vec<Entry>, String> {
+    use windows_sys::Win32::NetworkManagement::NetManagement::NetApiBufferFree;
+    use windows_sys::Win32::Storage::FileSystem::{NetShareEnum, SHARE_INFO_1};
+    let w = wide(server);
+    let mut buf: *mut u8 = std::ptr::null_mut();
+    let (mut read, mut total) = (0u32, 0u32);
+    let rc = unsafe { NetShareEnum(w.as_ptr(), 1, &mut buf, u32::MAX, &mut read, &mut total, std::ptr::null_mut()) };
+    if rc != 0 {
+        return Err(format!("Couldn't list shares on {server} (error {rc}). Check the name and that you're signed in to it."));
+    }
+    let mut out = Vec::new();
+    unsafe {
+        let items = std::slice::from_raw_parts(buf as *const SHARE_INFO_1, read as usize);
+        for it in items {
+            // 0 = disk share; skip printers, IPC and admin ($) shares.
+            if it.shi1_type & 0xFF != 0 {
+                continue;
+            }
+            let mut len = 0;
+            while *it.shi1_netname.add(len) != 0 {
+                len += 1;
+            }
+            let name = String::from_utf16_lossy(std::slice::from_raw_parts(it.shi1_netname, len));
+            out.push(Entry { name, dir: true, size: 0, mtime: 0.0, hidden: it.shi1_type & 0x8000_0000 != 0 });
+        }
+        NetApiBufferFree(buf as _);
+    }
+    Ok(out)
+}
+
+#[tauri::command]
+async fn list_dir(path: String) -> Result<Vec<Entry>, String> {
+    use std::os::windows::fs::MetadataExt;
+    let trimmed = path.trim_end_matches('\\');
+    if let Some(server) = trimmed.strip_prefix("\\\\") {
+        if !server.contains('\\') {
+            let s = trimmed.to_string();
+            return tauri::async_runtime::spawn_blocking(move || list_shares(&s)).await.map_err(|e| e.to_string())?;
+        }
+    }
+    let rd = fs::read_dir(&path).map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    for e in rd.flatten() {
+        // DirEntry::metadata on Windows comes from the directory scan itself (fast, no follow).
+        let Ok(md) = e.metadata() else { continue };
+        let attrs = md.file_attributes();
+        let dir = attrs & FILE_ATTRIBUTE_DIRECTORY != 0;
+        let mtime = md
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            .map(|d| d.as_millis() as f64)
+            .unwrap_or(0.0);
+        out.push(Entry {
+            name: e.file_name().to_string_lossy().into_owned(),
+            dir,
+            size: if dir { 0 } else { md.len() },
+            mtime,
+            hidden: attrs & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM) != 0,
+        });
+    }
+    Ok(out)
+}
+
+/// Open a file or folder with its default Windows handler.
+#[tauri::command]
+async fn open_path(path: String) -> Result<(), String> {
+    use windows_sys::Win32::UI::Shell::ShellExecuteW;
+    use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+    let file = wide(&path);
+    let op = wide("open");
+    let r = unsafe {
+        ShellExecuteW(
+            std::ptr::null_mut(),
+            op.as_ptr(),
+            file.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            SW_SHOWNORMAL,
+        )
+    };
+    // ShellExecute returns a value > 32 on success.
+    if (r as isize) > 32 {
+        Ok(())
+    } else {
+        Err(format!("Windows couldn't open this item (code {})", r as isize))
+    }
+}
+
+/// Show an item selected in Windows File Explorer.
+#[tauri::command]
+async fn reveal(path: String) -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+    std::process::Command::new("explorer.exe")
+        .raw_arg(format!("/select,\"{path}\""))
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn rename_path(from: String, to: String) -> Result<(), String> {
+    let to_p = Path::new(&to);
+    // Allow case-only renames (same file), otherwise refuse to overwrite.
+    if to_p.exists() && !from.eq_ignore_ascii_case(&to) {
+        return Err("An item with that name already exists.".into());
+    }
+    fs::rename(&from, &to).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn make_dir(path: String) -> Result<(), String> {
+    fs::create_dir(&path).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn make_file(path: String) -> Result<(), String> {
+    fs::File::create_new(&path).map(|_| ()).map_err(|e| e.to_string())
+}
+
+/// Send items to the Recycle Bin (never a permanent delete).
+#[tauri::command]
+async fn trash_paths(paths: Vec<String>) -> Result<(), String> {
+    trash::delete_all(&paths).map_err(|e| e.to_string())
+}
+
+fn unique_target(dest: &Path, name: &str) -> PathBuf {
+    let first = dest.join(name);
+    if !first.exists() {
+        return first;
+    }
+    let p = Path::new(name);
+    let stem = p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let ext = p.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
+    let mut i = 2;
+    loop {
+        let cand = dest.join(format!("{stem} ({i}){ext}"));
+        if !cand.exists() {
+            return cand;
+        }
+        i += 1;
+    }
+}
+
+/// Sums file sizes under a path (follows no links; unreadable folders are skipped).
+fn tree_size(p: &Path, files: &mut u64, dirs: &mut u64) -> u64 {
+    let Ok(md) = fs::symlink_metadata(p) else { return 0 };
+    if !md.is_dir() {
+        *files += 1;
+        return md.len();
+    }
+    *dirs += 1;
+    let mut total = 0;
+    if let Ok(rd) = fs::read_dir(p) {
+        for e in rd.flatten() {
+            total += tree_size(&e.path(), files, dirs);
+        }
+    }
+    total
+}
+
+#[derive(Serialize)]
+struct SizeInfo {
+    bytes: u64,
+    files: u64,
+    dirs: u64,
+}
+
+#[tauri::command]
+async fn dir_size(path: String) -> SizeInfo {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (mut files, mut dirs) = (0, 0);
+        let bytes = tree_size(Path::new(&path), &mut files, &mut dirs);
+        SizeInfo { bytes, files, dirs: dirs.saturating_sub(1) }
+    })
+    .await
+    .unwrap_or(SizeInfo { bytes: 0, files: 0, dirs: 0 })
+}
+
+#[derive(Serialize, Clone)]
+struct Progress {
+    done: u64,
+    total: u64,
+    name: String,
+    copy: bool,
+}
+
+/// Tracks bytes copied and emits throttled "transfer-progress" events.
+struct Reporter {
+    app: AppHandle,
+    done: u64,
+    total: u64,
+    copy: bool,
+    last: Instant,
+}
+
+impl Reporter {
+    fn tick(&mut self, name: &str, force: bool) {
+        if force || self.last.elapsed().as_millis() >= 120 {
+            self.last = Instant::now();
+            let _ = self.app.emit(
+                "transfer-progress",
+                Progress { done: self.done, total: self.total, name: name.to_string(), copy: self.copy },
+            );
+        }
+    }
+}
+
+fn copy_file_progress(src: &Path, dst: &Path, rep: &mut Reporter) -> std::io::Result<()> {
+    use std::io::Write;
+    let name = src.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let mut input = fs::File::open(src)?;
+    let mut output = fs::File::create(dst)?;
+    let mut buf = vec![0u8; 1 << 20];
+    loop {
+        let n = input.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        output.write_all(&buf[..n])?;
+        rep.done += n as u64;
+        rep.tick(&name, false);
+    }
+    // Keep the original timestamps and attributes like Explorer does.
+    if let Ok(md) = fs::metadata(src) {
+        if let Ok(t) = md.modified() {
+            let _ = output.set_modified(t);
+        }
+        let _ = fs::set_permissions(dst, md.permissions());
+    }
+    Ok(())
+}
+
+fn copy_recursive(src: &Path, dst: &Path, rep: &mut Reporter) -> std::io::Result<()> {
+    if fs::symlink_metadata(src)?.is_dir() {
+        fs::create_dir_all(dst)?;
+        for e in fs::read_dir(src)? {
+            let e = e?;
+            copy_recursive(&e.path(), &dst.join(e.file_name()), rep)?;
+        }
+        Ok(())
+    } else {
+        copy_file_progress(src, dst, rep)
+    }
+}
+
+/// Copy or move items into a folder. Name clashes get " (2)" style names.
+/// Emits "transfer-progress" events while bytes are being copied.
+#[tauri::command]
+async fn transfer(app: AppHandle, srcs: Vec<String>, dest: String, copy: bool) -> Result<u32, String> {
+    tauri::async_runtime::spawn_blocking(move || transfer_blocking(app, srcs, dest, copy))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+fn transfer_blocking(app: AppHandle, srcs: Vec<String>, dest: String, copy: bool) -> Result<u32, String> {
+    let mut rep = Reporter { app, done: 0, total: 0, copy, last: Instant::now() };
+    if copy {
+        let (mut f, mut d) = (0, 0);
+        rep.total = srcs.iter().map(|s| tree_size(Path::new(s), &mut f, &mut d)).sum();
+    }
+    let dest_p = PathBuf::from(&dest);
+    if !dest_p.is_dir() {
+        return Err("The destination folder doesn't exist.".into());
+    }
+    let dest_norm = dest.trim_end_matches('\\').to_lowercase();
+    let mut count = 0;
+    for s in &srcs {
+        let src = PathBuf::from(s);
+        let Some(name) = src.file_name().map(|n| n.to_string_lossy().into_owned()) else { continue };
+        let src_norm = s.trim_end_matches('\\').to_lowercase();
+        if dest_norm == src_norm || dest_norm.starts_with(&format!("{src_norm}\\")) {
+            return Err(format!("Can't put “{name}” inside itself."));
+        }
+        let parent_norm = src
+            .parent()
+            .map(|p| p.to_string_lossy().trim_end_matches('\\').to_lowercase())
+            .unwrap_or_default();
+        if !copy && parent_norm == dest_norm {
+            continue; // already there
+        }
+        let target = unique_target(&dest_p, &name);
+        if copy {
+            copy_recursive(&src, &target, &mut rep).map_err(|e| format!("{name}: {e}"))?;
+        } else if fs::rename(&src, &target).is_err() {
+            // Different drive: copy then remove the original.
+            let (mut f, mut d) = (0, 0);
+            rep.total += tree_size(&src, &mut f, &mut d);
+            copy_recursive(&src, &target, &mut rep).map_err(|e| format!("{name}: {e}"))?;
+            if src.is_dir() {
+                fs::remove_dir_all(&src)
+            } else {
+                fs::remove_file(&src)
+            }
+            .map_err(|e| format!("{name}: {e}"))?;
+        }
+        count += 1;
+    }
+    rep.tick("", true);
+    Ok(count)
+}
+
+/// Watches the folders currently on screen and emits "fs-change" with the folder path.
+#[derive(Default)]
+struct WatchState(Mutex<Option<notify::RecommendedWatcher>>);
+
+#[tauri::command]
+fn watch_dirs(app: AppHandle, state: State<'_, WatchState>, paths: Vec<String>) -> Result<(), String> {
+    use notify::{RecursiveMode, Watcher};
+    let handle = app.clone();
+    let mut watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
+        if let Ok(ev) = res {
+            let mut seen = std::collections::HashSet::new();
+            for p in ev.paths {
+                if let Some(parent) = p.parent() {
+                    let s = parent.to_string_lossy().into_owned();
+                    if seen.insert(s.clone()) {
+                        let _ = handle.emit("fs-change", s);
+                    }
+                }
+            }
+        }
+    })
+    .map_err(|e| e.to_string())?;
+    for p in &paths {
+        // Network shares or vanished folders can refuse a watch; just skip them.
+        let _ = watcher.watch(Path::new(p), RecursiveMode::NonRecursive);
+    }
+    *state.0.lock().unwrap() = Some(watcher);
+    Ok(())
+}
+
+/// First 32 KB of a file as text, for the preview panel. Errors on binary files.
+#[tauri::command]
+async fn read_text(path: String) -> Result<String, String> {
+    let mut f = fs::File::open(&path).map_err(|e| e.to_string())?;
+    let mut buf = vec![0u8; 32 * 1024];
+    let n = f.read(&mut buf).map_err(|e| e.to_string())?;
+    buf.truncate(n);
+    if buf.contains(&0) {
+        return Err("binary".into());
+    }
+    Ok(String::from_utf8_lossy(&buf).into_owned())
+}
+
+fn main() {
+    tauri::Builder::default()
+        // A second launch (Win+E, a folder double-click) hands its folder to the running window instead.
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            use tauri::Manager;
+            let _ = app.emit("open-path", defexp::start_path(&argv));
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.unminimize();
+                let _ = w.show();
+                let _ = w.set_focus();
+            }
+        }))
+        .manage(WatchState::default())
+        .manage(term::Terms::default())
+        .invoke_handler(tauri::generate_handler![
+            init, drives, list_dir, open_path, reveal, rename_path, make_dir, trash_paths, transfer,
+            read_text, dir_size, watch_dirs, shell_menu, properties, network_drive_dialog, open_terminal, make_file,
+            term::term_open, term::term_write, term::term_resize, term::term_close,
+            defexp::default_explorer_status, defexp::set_default_explorer
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running RDX Explorer");
+}
