@@ -138,6 +138,14 @@ async fn drives() -> Vec<Drive> {
 
 mod defexp;
 mod places;
+mod sysmon;
+mod wine;
+
+/// The app's version, shown in the top bar and Customise.
+#[tauri::command]
+fn app_version() -> &'static str {
+    env!("CARGO_PKG_VERSION")
+}
 mod shell;
 mod term;
 
@@ -624,8 +632,14 @@ fn main() {
             Err(_) => 1,
         });
     }
+    // The background Win+E catcher: no window, no Tauri (see wine.rs).
+    if std::env::args().any(|a| a == wine::ARG) {
+        std::process::exit(wine::run_agent());
+    }
     // Never leave Windows pointing at a missing exe: repair or remove a broken takeover first.
     defexp::heal_on_start();
+    // Win+E is switched on but the catcher isn't running yet (e.g. right after an update).
+    wine::ensure_running();
 
     tauri::Builder::default()
         // A second launch (Win+E, a folder double-click) hands its folder to the running window instead.
@@ -645,7 +659,7 @@ fn main() {
             read_text, dir_size, watch_dirs, shell_menu, drag_out, properties, network_drive_dialog, open_terminal, make_file,
             term::term_open, term::term_write, term::term_resize, term::term_close,
             defexp::default_explorer_status, defexp::set_open_folders, defexp::set_win_e,
-            defexp::repair_default_explorer, places::cloud_places
+            defexp::repair_default_explorer, places::cloud_places, app_version, sysmon::sys_stats
         ])
         .run(tauri::generate_context!())
         .expect("error while running RDX Explorer");

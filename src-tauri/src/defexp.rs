@@ -131,7 +131,7 @@ fn folders_on() -> bool {
     verb_is_default("Directory") && verb_cmd("Directory").is_some()
 }
 fn win_e_on() -> bool {
-    win_e_cmd().map(|c| is_ours(&c)).unwrap_or(false)
+    win_e_cmd().map(|c| is_ours(&c)).unwrap_or(false) || crate::wine::run_cmd().is_some()
 }
 
 /// Every exe path Windows currently has registered for us.
@@ -143,6 +143,9 @@ fn registered_cmds() -> Vec<String> {
         }
     }
     if let Some(cmd) = win_e_cmd().filter(|c| is_ours(c)) {
+        v.push(cmd);
+    }
+    if let Some(cmd) = crate::wine::run_cmd() {
         v.push(cmd);
     }
     v
@@ -269,10 +272,13 @@ fn set_win_e_key(me: &str) -> std::io::Result<()> {
     k.set_value("", &format!("\"{me}\""))?;
     // An empty DelegateExecute makes Windows run our command instead of the built-in handler.
     k.set_value("DelegateExecute", &"")?;
+    // Newer Windows 11 builds ignore the key above, so also catch the keys themselves.
+    crate::wine::enable(me)?;
     Ok(())
 }
 
 fn clear_win_e_key() -> std::io::Result<()> {
+    crate::wine::disable();
     match take_saved("prev_WinE") {
         // Give Win+E back to whoever had it.
         Some(p) => {

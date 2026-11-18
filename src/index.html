@@ -361,6 +361,14 @@ body.ps-outline .pane.active{background:color-mix(in srgb,var(--accent) 4%,trans
 .legend span:nth-child(2){flex:1}
 .legend span:last-child{color:var(--muted);font-variant-numeric:tabular-nums}
 .pv-actions{display:flex;gap:6px}
+.sysmon{margin-top:auto;display:flex;flex-direction:column;gap:6px;padding-top:10px;border-top:1px solid var(--line)}
+.sm-row{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:calc(var(--radius) - 4px);background:var(--panel2);border:1px solid var(--line)}
+.sm-txt{flex:1;min-width:0;display:grid;grid-template-columns:auto 1fr;column-gap:8px;align-items:baseline}
+.sm-txt b{font-size:12px;font-weight:600}
+.sm-big{font:600 13px var(--mono);text-align:right}
+.sm-txt small{grid-column:1 / -1;color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spark{width:96px;height:32px;flex:none;border-radius:5px;background:color-mix(in srgb,var(--bg) 60%,transparent);border:1px solid var(--line)}
+.sm-wait{color:var(--muted);font-size:12px}
 .btn{height:30px;padding:0 12px;border-radius:calc(var(--radius) - 3px);border:1px solid var(--line);background:var(--panel2);cursor:pointer;display:inline-flex;align-items:center;gap:7px;font-weight:500}
 .btn:hover{border-color:color-mix(in srgb,var(--accent) 50%,var(--line))}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
@@ -668,6 +676,8 @@ const API = TAURI ? (() => {
     termResize: (id, cols, rows) => inv('term_resize', {id, cols, rows}),
     termClose: id => inv('term_close', {id}),
     defStatus: () => inv('default_explorer_status'),
+    version: () => inv('app_version'),
+    sysStats: () => inv('sys_stats'),
     setFolders: on => inv('set_open_folders', {on}),
     setWinE: on => inv('set_win_e', {on}),
     repairDefault: () => inv('repair_default_explorer'),
@@ -711,6 +721,7 @@ const API = TAURI ? (() => {
    Rendering is synchronous; folders load in the background and trigger a re-render. */
 let DRIVES = {}, HOME = ['C:'], KNOWN = [];
 // "Replace File Explorer" state, read from the registry by the backend (see defexp.rs).
+let VERSION = '';
 const DEFEXP = {folders: false, win_e: false, registered: null, registered_ok: true, stale: false, other: null, blocked: null, busy: false};
 function defexpApply(st) {
   Object.assign(DEFEXP, st);
@@ -838,7 +849,7 @@ const PRESETS = {
   six:{label:'Six', spec:['col',['row','p','p','p'],['row','p','p','p']]},
 };
 const miniIcon = (spec, top = true) => spec === 'p' ? (top ? '<span class="mini"><i></i></span>' : '<i></i>') : `<span class="mini m-${spec[0]}">${spec.slice(1).map(s => miniIcon(s, false)).join('')}</span>`;
-const DEFAULT_SETTINGS = {theme:'midnight', accent:'#6c8cff', density:'cozy', radius:12, fontSize:13, glass:true, showHidden:false, millerW:220, sidebar:true, preview:true, sidebarW:232, previewW:300, gap:8, defaultView:'details', folderStyle:'accent', uiScale:100, rowH:32, iconSize:18, tileSize:104, gridR:2, gridC:3, rail:'center', nativeMenu:true, status:false, sideFs:13, sideRow:32, sideIcon:16, sideBars:true, bg:'aurora', panelStyle:'glass', rdxLogo:true, terminal:false, termH:260, termShell:'powershell', termFollow:false, custom:{}, userThemes:{}, glowAmt:100, font:'inter'};
+const DEFAULT_SETTINGS = {theme:'midnight', accent:'#6c8cff', density:'cozy', radius:12, fontSize:13, glass:true, showHidden:false, millerW:220, sidebar:true, preview:true, sidebarW:232, previewW:300, gap:8, defaultView:'details', folderStyle:'accent', uiScale:100, rowH:32, iconSize:18, tileSize:104, gridR:2, gridC:3, rail:'center', nativeMenu:true, status:false, sideFs:13, sideRow:32, sideIcon:16, sideBars:true, bg:'aurora', panelStyle:'glass', rdxLogo:true, terminal:false, termH:260, termShell:'powershell', termFollow:false, sysmon:true, custom:{}, userThemes:{}, glowAmt:100, font:'inter'};
 const DENSITY = {compact:{rowH:26, iconSize:16, tileSize:88}, cozy:{rowH:32, iconSize:18, tileSize:104}, roomy:{rowH:40, iconSize:22, tileSize:128}};
 const Z = () => S.settings.uiScale / 100;
 
@@ -1117,7 +1128,7 @@ function updateSelection(pid) {
 function topbar() {
   const s = S.settings;
   return `<header class="topbar surface" data-tauri-drag-region>
-    <div class="logo" data-tauri-drag-region>${S.settings.rdxLogo ? `<img class="brand" src="assets/rdx-${effTheme().light ? 'black' : 'white'}.svg" alt="RDX" draggable="false" data-tauri-drag-region><span class="brand-x">Explorer</span>` : `<div class="logo-mark">${ic('zap')}</div>RDX Explorer`} <small>${API.demo ? 'demo' : 'beta'}</small></div>
+    <div class="logo" data-tauri-drag-region>${S.settings.rdxLogo ? `<img class="brand" src="assets/rdx-${effTheme().light ? 'black' : 'white'}.svg" alt="RDX" draggable="false" data-tauri-drag-region><span class="brand-x">Explorer</span>` : `<div class="logo-mark">${ic('zap')}</div>RDX Explorer`} <small>${API.demo ? 'demo' : VERSION ? 'v' + VERSION : ''}</small></div>
     <div class="presets" title="Layout presets">${Object.entries(PRESETS).map(([k, p]) => `<button class="preset ${S.preset === k ? 'on' : ''}" data-act="preset" data-k="${k}" title="${p.label} layout">${miniIcon(p.spec)}</button>`).join('')}</div>
     <div class="spacer" data-tauri-drag-region></div>
     <button class="cmdk" data-act="palette">${ic('search')}<span>Search folders or run a command…</span><kbd>Ctrl K</kbd></button>
@@ -1444,7 +1455,38 @@ function previewInner(n, path, compact) {
   if (!compact) h += `<div class="pv-actions"><button class="btn primary grow" data-act="pvopen">${ic('open')}Open</button><button class="btn" data-act="pvcopy" title="Copy path">${ic('copy')}</button><button class="btn" data-act="pvtag" title="Tag">${ic('tag')}</button></div>`;
   return h;
 }
-function previewPanel() {
+/* ---- system monitor (bottom of the preview panel) ---- */
+const SYS = {hist: {}, last: null, timer: 0};
+const SYS_COL = {cpu:'#38bdf8', mem:'#a78bfa', gpu0:'#22c55e', gpu1:'#f59e0b', gpu2:'#f472b6'};
+function spark(vals, col) {
+  const n = 60, w = 100, h = 30, pts = vals.slice(-n), off = n - pts.length;
+  const xy = pts.map((v, i) => `${((off + i) / (n - 1) * w).toFixed(1)},${(h - 1 - Math.min(100, v) / 100 * (h - 2)).toFixed(1)}`);
+  if (!xy.length) return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"></svg>`;
+  const first = xy[0].split(',')[0];
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><path d="M${first},${h} L${xy.join(' L')} L${w},${h}Z" fill="${col}" fill-opacity=".16"/><polyline points="${xy.join(' ')}" fill="none" stroke="${col}" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function sysmonInner() {
+  const st = SYS.last; if (!st) return '<div class="sm-wait">Reading system load…</div>';
+  const gb = b => (b / 1073741824).toFixed(1);
+  const row = (k, label, big, sub, val) => `<div class="sm-row"><div class="sm-txt"><b style="color:${SYS_COL[k] || '#22c55e'}">${label}</b><span class="sm-big">${big}</span><small>${sub}</small></div>${spark(SYS.hist[k] || [], SYS_COL[k] || '#22c55e')}</div>`;
+  let h = row('cpu', 'CPU', st.cpu.toFixed(0) + '%', st.threads + ' logical processors');
+  h += row('mem', 'Memory', (st.mem_total ? st.mem_used / st.mem_total * 100 : 0).toFixed(0) + '%', `${gb(st.mem_used)} / ${gb(st.mem_total)} GB`);
+  st.gpus.forEach((g, i) => { h += row('gpu' + i, 'GPU' + (st.gpus.length > 1 ? ' ' + i : ''), g.load.toFixed(0) + '%', esc(g.name)); });
+  return h;
+}
+function sysmonHTML() { return TAURI && S.settings.sysmon ? `<div class="sysmon" id="sysmon">${sysmonInner()}</div>` : ''; }
+async function sysTick() {
+  if (!TAURI || !S.settings.sysmon || !S.settings.preview || document.hidden) return;
+  try {
+    const st = await API.sysStats(); SYS.last = st;
+    const push = (k, v) => { const a = SYS.hist[k] || (SYS.hist[k] = []); a.push(v); if (a.length > 60) a.shift(); };
+    push('cpu', st.cpu); push('mem', st.mem_total ? st.mem_used / st.mem_total * 100 : 0); st.gpus.forEach((g, i) => push('gpu' + i, g.load));
+    const el = document.getElementById('sysmon'); if (el) el.innerHTML = sysmonInner();
+  } catch (e) {}
+}
+if (TAURI) setInterval(sysTick, 1000);
+function previewPanel() { return previewBody() + sysmonHTML(); }
+function previewBody() {
   const tab = activeTab();
   if (tab.sel.length > 1) {
     const nodes = tab.sel.map(s => getNode([...tab.path, s])).filter(Boolean);
@@ -1494,7 +1536,7 @@ function renderSettings() {
   <div class="dr-sec"><h3>Layout</h3><div class="preset-grid">${Object.entries(PRESETS).map(([k, p]) => `<button class="preset ${S.preset === k ? 'on' : ''}" data-act="preset" data-k="${k}">${miniIcon(p.spec)}${p.label}</button>`).join('')}</div>
     <div class="gridbuild">${miniIcon(gridSpec(s.gridR, s.gridC))}<div style="flex:1">${stepper('gridC', 'Across')}${stepper('gridR', 'Down')}</div><button class="btn primary" data-act="applygrid">${s.gridC * s.gridR} panes</button></div>
     <div class="tools"><button class="btn" data-act="rotate">${ic('rotate')}Rotate</button><button class="btn" data-act="equalise">${ic('equal')}Equalise</button><button class="btn" data-act="maxactive">${ic(S.maxed ? 'min' : 'max')}${S.maxed ? 'Restore' : 'Maximise'}</button></div>
-    <div style="margin-top:14px">${range('gap', 'Pane spacing', 0, 24)}${range('previewW', 'Preview width', 180, 520)}${sw('sidebar', 'Sidebar')}${sw('preview', 'Preview panel')}${sw('status', 'Status bar at the bottom')}${sw('terminal', 'Terminal panel at the bottom')}
+    <div style="margin-top:14px">${range('gap', 'Pane spacing', 0, 24)}${range('previewW', 'Preview width', 180, 520)}${sw('sidebar', 'Sidebar')}${sw('preview', 'Preview panel')}${TAURI ? sw('sysmon', 'CPU, memory and GPU under the preview') : ''}${sw('status', 'Status bar at the bottom')}${sw('terminal', 'Terminal panel at the bottom')}
     <div class="field"><label>Action strip</label>${pill('rail', [['center','Between panes'],['left','Left'],['top','Top'],['off','Off']])}</div>
     <div class="dr-note">Drag the strip by its <b>⋮⋮</b> grip and let go over any gap between panes to snap it there. It turns sideways in stacked gaps.</div></div></div><!-- /layout -->
   <div class="dr-sec"><h3>Sidebar</h3>
@@ -1519,6 +1561,7 @@ function renderSettings() {
     ${TAURI ? sw('nativeMenu', 'Windows right-click menu') : ''}
     ${TAURI ? '<div class="dr-note">Hold <kbd>Shift</kbd> while right-clicking to get the other menu.</div>' : ''}</div>
   ${TAURI ? defexpHTML() : ''}
+  <div class="dr-sec"><h3>About</h3><div class="field"><label>RDX Explorer ${API.demo ? '(demo)' : VERSION ? 'version ' + esc(VERSION) : ''}</label><button class="btn" data-act="defexpget">${ic('download')}Releases</button></div></div>
   <div class="dr-sec" style="border:0;display:flex;gap:8px"><button class="btn grow" data-act="reset">${ic('refresh')}Reset everything</button></div>`;
 }
 
@@ -2134,6 +2177,7 @@ API.init().then(info => {
   if (info.start) { const p = splitPath(info.start); if (p.length && isRoot(p[0])) { go(activeTab(), p); } }
   render();
   if (TAURI) API.defStatus().then(defexpApply).catch(() => {});
+  if (TAURI) API.version().then(v => { VERSION = v; render(); }).catch(() => {});
   loadCloud();
   // Already running and asked again: a folder opens in a new tab, plain Win+E just brings the window forward.
   API.on('open-path', path => { if (!path) return; const p = splitPath(path); if (p.length && isRoot(p[0])) { addTab(S.active, p); toast(`Opened ${esc(p.at(-1))}`, 'folder'); } });
