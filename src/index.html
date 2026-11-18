@@ -720,8 +720,8 @@ function defexpApply(st) {
 function defexpHTML() {
   const d = DEFEXP, busy = d.busy ? 'disabled' : '';
   const swb = (act, on, dis) => `<button class="switch ${on ? 'on' : ''}" data-act="${act}" ${busy || dis ? 'disabled' : ''}></button>`;
-  // A portable copy may always turn things OFF, never on.
-  const foldersDis = d.blocked && !d.folders, winDis = !d.folders || (d.blocked && !d.win_e);
+  // Switches stay clickable: if this copy can't take over, the click says why (the backend refuses it).
+  const foldersDis = false, winDis = false;
   let path = '';
   if (d.registered) path = d.registered_ok
     ? `<div class="dr-note">Windows runs: <code style="word-break:break-all">${esc(d.registered)}</code>${d.stale ? '<br><b style="color:#e5a00d">That’s a different copy from this one.</b>' : ''}</div>`
@@ -730,7 +730,7 @@ function defexpHTML() {
   return `<div class="dr-sec"><h3>Windows</h3>
     <div class="field"><label>Open folders and drives in RDX Explorer</label>${swb('defexp', d.folders, foldersDis)}</div>
     <div class="field"><label>Also take over <kbd>Win</kbd> + <kbd>E</kbd></label>${swb('defexpwin', d.win_e, winDis)}</div>
-    ${d.blocked && !d.folders ? `<div class="dr-note" style="color:#e5a00d">${esc(d.blocked)}</div>` : ''}
+    ${d.blocked && !d.folders ? `<div class="dr-note" style="color:#e5a00d"><b>This copy isn’t installed</b>, so it can’t take over from File Explorer. It’s running from <code style="word-break:break-all">${esc(d.exe || '')}</code>.</div>${d.installed ? `<button class="btn grow" data-act="defexpopen">${ic('open')}Open the installed copy</button>` : `<button class="btn grow" data-act="defexpget">${ic('download')}Get the installer</button>`}` : ''}
     ${path}
     <div class="dr-note">Folders and drives opened from the desktop, Start or other apps open here instead of File Explorer. Win+E is separate and needs the first switch on.
       ${d.other ? ` <b>${esc(d.other)}</b> has Win+E right now.` : ''}
@@ -1840,6 +1840,8 @@ document.addEventListener('click', e => {
           .catch(fail).finally(() => { DEFEXP.busy = false; renderSettings(); });
         return;
       }
+      case 'defexpopen': API.open(DEFEXP.installed).catch(fail); return;
+      case 'defexpget': API.open('https://github.com/Shane-RDX/rdx-explorer/releases/latest').catch(fail); return;
       case 'defexpfix': {
         if (DEFEXP.busy) return; DEFEXP.busy = true; renderSettings();
         API.repairDefault().then(defexpApply).catch(fail).finally(() => { DEFEXP.busy = false; renderSettings(); });

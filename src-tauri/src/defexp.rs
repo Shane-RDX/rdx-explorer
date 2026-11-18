@@ -167,6 +167,16 @@ pub struct Status {
     /// One-time message from the startup repair.
     notice: Option<String>,
     exe: String,
+    /// An installed copy (not this one) that can do the takeover, if there is one.
+    installed: Option<String>,
+}
+
+/// The installed copy of RDX Explorer, if any (per-user install first).
+fn installed_copy() -> Option<PathBuf> {
+    ["LOCALAPPDATA", "ProgramFiles"]
+        .iter()
+        .filter_map(|v| std::env::var_os(v).map(|b| PathBuf::from(b).join("RDX Explorer").join("rdx-explorer.exe")))
+        .find(|p| p.is_file())
 }
 
 #[tauri::command]
@@ -186,6 +196,7 @@ pub fn default_explorer_status() -> Result<Status, String> {
         other,
         blocked: check_installed(&me).err(),
         notice: NOTICE.lock().unwrap().take(),
+        installed: installed_copy().filter(|p| lower(p) != lower(&me)).map(|p| p.to_string_lossy().into_owned()),
         exe: me.to_string_lossy().into_owned(),
     })
 }
