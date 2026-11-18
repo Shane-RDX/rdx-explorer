@@ -163,6 +163,12 @@ body.resizing *{pointer-events:none!important}
 .thead button.on{color:var(--accent)}
 .thead .c-size{justify-content:flex-end}
 .rows{padding:4px 6px 10px}
+.ghead{display:flex;align-items:center;gap:8px;padding:12px 10px 4px;font-size:12px;font-weight:600;color:var(--accent)}
+.ghead b{font-weight:500;color:var(--muted);font-size:11px}
+.ghead i{flex:1;height:1px;background:var(--line)}
+.view-grid .ghead{padding:14px 18px 0}
+.view-grid .ghead+.grid{padding-top:8px}
+#ctx .cxh{padding:6px 10px 3px;font-size:10.5px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;color:var(--muted)}
 .row{height:calc(var(--row-h) * var(--pz));padding:0 10px;border-radius:calc(var(--radius) - 4px);cursor:default;color:color-mix(in srgb,var(--text) 90%,var(--muted))}
 .row:hover{background:var(--hover)}
 .row.sel{background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--text)}
@@ -486,7 +492,7 @@ const NOW = Date.now();
 /* ================= icons ================= */
 const I = {
   chevL:'M15 18l-6-6 6-6', chevR:'M9 18l6-6-6-6', chevD:'M6 9l6 6 6-6', up:'M12 19V5M5 12l7-7 7 7',
-  plus:'M12 5v14M5 12h14', x:'M18 6L6 18M6 6l12 12',
+  plus:'M12 5v14M5 12h14', x:'M18 6L6 18M6 6l12 12', sort:'M3 6h18M6 12h12M10 18h4', blank:'',
   list:'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01',
   grid:'M3.5 3.5h7v7h-7zM13.5 3.5h7v7h-7zM13.5 13.5h7v7h-7zM3.5 13.5h7v7h-7z',
   columns:'M3 4.5h18v15H3zM9 4.5v15M15 4.5v15',
@@ -895,8 +901,46 @@ function listDir(path, tab) {
     size:(a, b) => (a.type === 'dir' ? 0 : a.size) - (b.type === 'dir' ? 0 : b.size),
     type:(a, b) => typeLabel(a).localeCompare(typeLabel(b)) || a.name.localeCompare(b.name),
   }[sort.k];
-  return items.sort((a, b) => (a.type === b.type ? 0 : a.type === 'dir' ? -1 : 1) || cmp(a, b) * sort.d);
+  items.sort((a, b) => (a.type === b.type ? 0 : a.type === 'dir' ? -1 : 1) || cmp(a, b) * sort.d);
+  // Grouped: order by group first (stable sort keeps the sort above inside each group).
+  const g = tab && tab.group && GROUPS[tab.group];
+  if (g) { const r = new Map(items.map(n => [n, g.of(n)[0]])); items.sort((a, b) => { const x = r.get(a), y = r.get(b); return x < y ? -1 : x > y ? 1 : 0; }); }
+  return items;
 }
+
+/* ================= group by ================= */
+// Each grouping returns [rank, label] for an item; groups show in rank order.
+const DAY = 864e5;
+function dateGroup(n) {
+  const t = n.mtime, now = new Date(), d0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const wk0 = d0 - ((now.getDay() + 6) % 7) * DAY, m0 = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  const lm0 = new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime(), y0 = new Date(now.getFullYear(), 0, 1).getTime();
+  if (!t) return [9, 'Unknown date'];
+  if (t >= d0 + DAY) return [0, 'In the future'];
+  if (t >= d0) return [1, 'Today'];
+  if (t >= d0 - DAY) return [2, 'Yesterday'];
+  if (t >= wk0) return [3, 'Earlier this week'];
+  if (t >= wk0 - 7 * DAY) return [4, 'Last week'];
+  if (t >= m0) return [5, 'Earlier this month'];
+  if (t >= lm0) return [6, 'Last month'];
+  if (t >= y0) return [7, 'Earlier this year'];
+  return [8, 'A long time ago'];
+}
+const SIZE_GROUPS = [[0, 'Empty'], [16 * 1024, 'Tiny (under 16 KB)'], [1024 ** 2, 'Small (16 KB – 1 MB)'], [128 * 1024 ** 2, 'Medium (1 – 128 MB)'], [1024 ** 3, 'Large (128 MB – 1 GB)'], [4 * 1024 ** 3, 'Huge (1 – 4 GB)'], [Infinity, 'Gigantic (over 4 GB)']];
+const GROUPS = {
+  kind: {label: 'Folders and files', of: n => n.type === 'dir' ? [0, 'Folders'] : [1, 'Files']},
+  date: {label: 'Date modified', of: dateGroup},
+  type: {label: 'Type', of: n => { const l = typeLabel(n); return [n.type === 'dir' ? '' : l.toLowerCase(), l]; }},
+  size: {label: 'Size', of: n => { if (n.type === 'dir') return [-1, 'Folders']; const i = SIZE_GROUPS.findIndex(([max], j) => j === 0 ? n.size === 0 : n.size < max); return [i, SIZE_GROUPS[i][1]]; }},
+  name: {label: 'Name', of: n => { const c = n.name[0]?.toUpperCase() || ''; return /[A-Z]/.test(c) ? [c.charCodeAt(0), c] : /[0-9]/.test(c) ? [0, '0 – 9'] : [999, 'Other']; }},
+};
+/** Split an already-ordered list into [{label, items}] runs. */
+function groupRuns(items, tab) {
+  const g = tab.group && GROUPS[tab.group]; if (!g) return null;
+  const out = []; for (const n of items) { const label = g.of(n)[1]; if (out.at(-1)?.label !== label) out.push({label, items: []}); out.at(-1).items.push(n); }
+  return out;
+}
+const groupHead = (label, count) => `<div class="ghead"><span>${esc(label)}</span><b>${count}</b><i></i></div>`;
 
 /* ================= navigation ================= */
 function go(tab, path) {
@@ -1217,6 +1261,7 @@ function paneHTML(id) {
       <button class="icon-btn nav-fwd" data-act="fwd" title="Forward (Alt →)" ${tab.fwd.length ? '' : 'disabled'}>${ic('chevR')}</button>
       <button class="icon-btn" data-act="up" title="Up (Backspace)" ${tab.path.length > 1 ? '' : 'disabled'}>${ic('up')}</button>
       ${crumbs}
+      <button class="icon-btn ${tab.group ? 'on' : ''}" data-act="sortmenu" title="Sort and group${tab.group ? ' — grouped by ' + GROUPS[tab.group].label.toLowerCase() : ''}">${ic('sort')}</button>
       <label class="filter">${ic('search')}<input data-fk="filter" placeholder="Filter" value="${esc(tab.filter)}" spellcheck="false"></label>
       <div class="seg">${[['details','list','Details (Ctrl 1)'],['grid','grid','Grid (Ctrl 2)'],['columns','columns','Columns (Ctrl 3)']].map(([v, i, t]) => `<button class="icon-btn ${tab.view === v ? 'on' : ''}" data-act="view" data-v="${v}" title="${t}">${ic(i)}</button>`).join('')}</div>
     </div>
@@ -1248,15 +1293,23 @@ function bodyHTML(pid, tab) {
   const items = listDir(tab.path, tab), last = tab.path.length - 1;
   if (tab.view === 'grid') {
     if (!items.length) return emptyHTML(tab, tab.path);
+    const runs = groupRuns(items, tab);
+    if (runs) return runs.map(r => groupHead(r.label, r.items.length) + gridHTML(r.items, tab, last)).join('');
+    return gridHTML(items, tab, last);
+  }
+  const arrow = k => tab.sort.k === k ? `<svg class="i" viewBox="0 0 24 24" style="width:11px;height:11px;transform:rotate(${tab.sort.d > 0 ? 180 : 0}deg)"><path d="${I.chevD}"/></svg>` : '';
+  const th = [['name','Name','c-name'],['date','Modified','c-date'],['type','Type','c-type'],['size','Size','c-size']].map(([k, l, c]) => `<button class="${c} ${tab.sort.k === k ? 'on' : ''}" data-act="sort" data-k="${k}">${l}${arrow(k)}</button>`).join('');
+  const row = n => `<div class="row ${tab.sel.includes(n.name) ? 'sel' : ''} ${isCut(tab.path, n.name)}" data-item="${esc(n.name)}" data-col="${last}" draggable="true">${nameCell(n, tab.path, tab)}<span class="c-date">${fmtDate(n.mtime)}</span><span class="c-type">${typeLabel(n)}</span><span class="c-size">${n.type === 'dir' ? itemsLabel([...tab.path, n.name]) : fmtSize(n.size)}</span></div>`;
+  const runs = items.length && groupRuns(items, tab);
+  const rows = !items.length ? emptyHTML(tab, tab.path) : runs ? runs.map(r => groupHead(r.label, r.items.length) + r.items.map(row).join('')).join('') : items.map(row).join('');
+  return `<div class="thead">${th}</div><div class="rows">${rows}</div>`;
+}
+function gridHTML(items, tab, last) {
     return `<div class="grid">${items.map(n => { const tag = S.tags[[...tab.path, n.name].join('/')];
       return `<div class="tile ${tab.sel.includes(n.name) ? 'sel' : ''} ${isCut(tab.path, n.name)}" data-item="${esc(n.name)}" data-col="${last}" draggable="true">
         <div class="ico">${kindOf(n).id === 'image' ? thumb(n, '', [...tab.path, n.name]) : iconFor(n, [...tab.path, n.name], 52)}</div>
         <div class="tname">${tab.renaming === n.name ? `<input class="rename" data-fk="rename" value="${esc(n.name)}">` : esc(n.name)}</div>
         <div class="tmeta">${tag && n.type !== 'dir' ? `<span class="tagdot" style="background:${tag};display:inline-block;margin-right:5px"></span>` : ''}${n.type === 'dir' ? itemsLabel([...tab.path, n.name], 'Folder') : fmtSize(n.size)}</div></div>`; }).join('')}</div>`;
-  }
-  const arrow = k => tab.sort.k === k ? `<svg class="i" viewBox="0 0 24 24" style="width:11px;height:11px;transform:rotate(${tab.sort.d > 0 ? 180 : 0}deg)"><path d="${I.chevD}"/></svg>` : '';
-  const th = [['name','Name','c-name'],['date','Modified','c-date'],['type','Type','c-type'],['size','Size','c-size']].map(([k, l, c]) => `<button class="${c} ${tab.sort.k === k ? 'on' : ''}" data-act="sort" data-k="${k}">${l}${arrow(k)}</button>`).join('');
-  return `<div class="thead">${th}</div><div class="rows">${items.length ? items.map(n => `<div class="row ${tab.sel.includes(n.name) ? 'sel' : ''} ${isCut(tab.path, n.name)}" data-item="${esc(n.name)}" data-col="${last}" draggable="true">${nameCell(n, tab.path, tab)}<span class="c-date">${fmtDate(n.mtime)}</span><span class="c-type">${typeLabel(n)}</span><span class="c-size">${n.type === 'dir' ? itemsLabel([...tab.path, n.name]) : fmtSize(n.size)}</span></div>`).join('') : emptyHTML(tab, tab.path)}</div>`;
 }
 const millerPrev = {};
 function millerHTML(pid, tab) {
@@ -1508,6 +1561,17 @@ function sideCtx(e, el) {
     (gid ? cxb('unpin', 'x', 'Unpin') + S.groups.filter(g => g.id !== gid).map(g => cxb('movefav', 'star', `Move to ${esc(g.name)}`, '', '', `data-g="${g.id}"`)).join('') : pinMenu('pin')) +
     (el.dataset.net ? cxb('rmnet', 'x', 'Remove network location') : '') + '<hr>' + cxb('copypath', 'copy', 'Copy path') + cxb('props', 'info', 'Properties'));
 }
+function sortCtx(x, y, pid) {
+  const tab = cur(S.panes[pid]); CTX = {pid, colPath: tab.path, name: null};
+  const tick = on => on ? 'check' : 'blank';
+  const sorts = [['name', 'Name'], ['date', 'Date modified'], ['type', 'Type'], ['size', 'Size']];
+  showCtx(x, y, '<div class="cxh">Sort by</div>' +
+    sorts.map(([k, l]) => cxb('sortby', tick(tab.sort.k === k), l, '', '', `data-k="${k}"`)).join('') + '<hr>' +
+    cxb('sortdir', tick(tab.sort.d > 0), 'Ascending', '', '', 'data-d="1"') + cxb('sortdir', tick(tab.sort.d < 0), 'Descending', '', '', 'data-d="-1"') +
+    '<hr><div class="cxh">Group by</div>' + cxb('groupby', tick(!tab.group), 'None', '', '', 'data-g=""') +
+    Object.entries(GROUPS).map(([k, g]) => cxb('groupby', tick(tab.group === k), g.label, '', '', `data-g="${k}"`)).join('') +
+    (tab.view === 'columns' ? '<div class="cxh" style="text-transform:none;letter-spacing:0">Groups show in Details and Grid views</div>' : ''));
+}
 function groupCtx(e, gid) {
   CTX = {pid: S.active, colPath: [], name: null, gid};
   const i = S.groups.findIndex(g => g.id === gid);
@@ -1532,6 +1596,9 @@ ctx.addEventListener('click', e => {
     case 'cut': sel(); clipSet('cut'); break;
     case 'clip': sel(); clipSet('copy'); break;
     case 'pastehere': pasteInto(pid); break;
+    case 'sortby': tab.sort = {k: b.dataset.k, d: tab.sort.d}; render(); break;
+    case 'sortdir': tab.sort = {k: tab.sort.k, d: +b.dataset.d}; render(); break;
+    case 'groupby': tab.group = b.dataset.g || null; render(); break;
     case 'pastein': if (CLIP) { const c = CLIP; if (c.mode === 'cut') CLIP = null; transfer(c.src, c.names, full, c.mode === 'copy'); } break;
     case 'newfile': newFile(pid); break;
     case 'term': API.terminal(pathStr(full)).catch(fail); break;
@@ -1672,6 +1739,7 @@ document.addEventListener('click', e => {
       case 'crumb': go(tab, tab.path.slice(0, +a.dataset.d + 1)); render(); return;
       case 'editpath': tab.editing = true; render(); return;
       case 'view': tab.view = a.dataset.v; render(); return;
+      case 'sortmenu': { const r = a.getBoundingClientRect(); sortCtx(r.left, r.bottom + 4, pid); return; }
       case 'sort': tab.sort = {k: a.dataset.k, d: tab.sort.k === a.dataset.k ? -tab.sort.d : 1}; renderPaneBody(pid); return;
       case 'split': splitPane(pid, a.dataset.dir); return;
       case 'qshell': S.active = pid; API.terminal(pathStr(cur(S.panes[pid]).path), a.dataset.sh).catch(fail); return;
