@@ -14,17 +14,18 @@
   --bg:#07090d;--panel:#10131a;--panel2:#161a23;--hover:#1c212c;--line:#222836;--text:#e7eaf0;--muted:#7f889b;
   --accent:#6c8cff;--accent-ink:#fff;--radius:10px;--fs:13px;--row-h:32px;--miller-w:220px;--sidebar-w:232px;--preview-w:300px;
   --pa:100%;--blur:0px;--gap:8px;--tile:104px;--icon:18px;--folder:#8fa6ff;
-  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;--font:Inter,"Segoe UI Variable","Segoe UI",system-ui,sans-serif;--glow-o:1;
 }
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--text);font:var(--fs)/1.4 Inter,"Segoe UI Variable","Segoe UI",system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased;user-select:none}
+body{background:var(--bg);color:var(--text);font:var(--fs)/1.4 var(--font);overflow:hidden;-webkit-font-smoothing:antialiased;user-select:none}
 body::before{content:"";position:fixed;inset:-10%;z-index:0;pointer-events:none;opacity:0;transition:opacity .4s;
   background:radial-gradient(38% 46% at 12% 8%,color-mix(in srgb,var(--accent) 38%,transparent),transparent 70%),
   radial-gradient(34% 44% at 88% 92%,color-mix(in srgb,var(--glow2) 26%,transparent),transparent 70%),
   radial-gradient(30% 40% at 72% 14%,color-mix(in srgb,var(--glow3) 18%,transparent),transparent 70%);filter:blur(30px)}
-body:not(.bg-solid)::before{opacity:1}
-body.light:not(.bg-solid)::before{opacity:.6}
+body:not(.bg-solid)::before{opacity:var(--glow-o)}
+body.light:not(.bg-solid)::before{opacity:calc(var(--glow-o) * .6)}
+body.cicon .icon-btn:not(.on) svg.i,body.cicon .nav:not(.on) svg.i,body.cicon .drive-top svg.i,body.cicon .rail-in button svg.i,body.cicon .crumbs svg.i,body.cicon .tab svg.i{color:var(--icon-c)}
 button{font:inherit;color:inherit}
 input{font:inherit;color:inherit}
 ::-webkit-scrollbar{width:10px;height:10px}
@@ -390,6 +391,20 @@ body.ps-outline .pane.active{background:color-mix(in srgb,var(--accent) 4%,trans
 .theme-sw{height:44px;border-radius:calc(var(--radius) - 5px);display:flex;gap:3px;padding:5px;overflow:hidden}
 .theme-sw i{flex:1;border-radius:3px}
 .theme-sw i:first-child{flex:.6}
+.theme-card{position:relative}
+.theme-card .tdel{position:absolute;top:3px;right:3px;width:18px;height:18px;border-radius:5px;display:grid;place-items:center;background:var(--panel);color:var(--muted);opacity:0;cursor:pointer}
+.theme-card:hover .tdel{opacity:1}.theme-card .tdel:hover{color:var(--text)}.theme-card .tdel svg.i{width:11px;height:11px}
+.colgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px}
+.colf{display:flex;align-items:center;gap:8px;height:34px;padding:0 6px;border:1px solid var(--line);border-radius:calc(var(--radius) - 4px);background:var(--panel2);cursor:pointer;font-size:12px;min-width:0}
+.colf.set{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
+.colf input{width:24px;height:22px;padding:0;border:0;background:none;cursor:pointer;flex:none}
+.colf input::-webkit-color-swatch-wrapper{padding:0}.colf input::-webkit-color-swatch{border:1px solid var(--line);border-radius:5px}
+.colf span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.colf button{width:18px;height:18px;border:0;background:transparent;color:var(--muted);display:grid;place-items:center;border-radius:4px;cursor:pointer;padding:0}
+.colf button:hover{color:var(--text);background:var(--hover)}.colf button svg.i{width:11px;height:11px}
+.savetheme{display:flex;gap:6px;margin-top:10px}
+.savetheme input{flex:1;min-width:0;height:30px;padding:0 9px;border-radius:calc(var(--radius) - 4px);border:1px solid var(--line);background:var(--panel2);outline:none}
+.savetheme input:focus{border-color:var(--accent)}
 .theme-card span{display:block;font-size:11.5px;margin:6px 2px 1px;font-weight:500}
 .swatches{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .sw{width:28px;height:28px;border-radius:50%;border:0;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(255,255,255,.15);transition:transform .12s}
@@ -527,7 +542,7 @@ const I = {
   paste:'M8 4h8v3H8zM8 5.5H6.5A1.5 1.5 0 0 0 5 7v12.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V7a1.5 1.5 0 0 0-1.5-1.5H16M12 11v6M9 14l3 3 3-3',
   filePlus:'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 11v6M9 14h6',
   swap:'M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7', mirror:'M12 3v18M8 7l-4 5 4 5M16 7l4 5-4 5',
-  info:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7.5h.01', term:'M3.5 5h17v14h-17zM7 10l3 2-3 2M12 15h5',
+  info:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7.5h.01', term:'M3.5 5h17v14h-17zM7 10l3 2-3 2M12 15h5', shield:'M12 3l7.5 3v5.5c0 4.6-3.2 8.2-7.5 9.5-4.3-1.3-7.5-4.9-7.5-9.5V6z',
 };
 const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24"><path d="${I[n]}"/></svg>`;
 
@@ -644,9 +659,10 @@ const API = TAURI ? (() => {
     watch: paths => inv('watch_dirs', {paths}),
     mkfile: path => inv('make_file', {path}),
     shellMenu: (paths, background) => inv('shell_menu', {paths, background}),
+    dragOut: paths => inv('drag_out', {paths}),
     properties: path => inv('properties', {path}),
     netDialog: disconnect => inv('network_drive_dialog', {disconnect}),
-    terminal: (path, shell) => inv('open_terminal', {path, shell: shell || null}),
+    terminal: (path, shell, admin) => inv('open_terminal', {path, shell: shell || null, admin: !!admin}),
     termOpen: (cwd, shell, cols, rows) => inv('term_open', {cwd, shell, cols, rows}),
     termWrite: (id, data) => inv('term_write', {id, data}),
     termResize: (id, cols, rows) => inv('term_resize', {id, cols, rows}),
@@ -779,27 +795,36 @@ const itemsLabel = (path, fallback = '') => { const rec = CACHE.get(keyOf(path))
 
 /* ================= themes & presets ================= */
 const THEMES = {
-  midnight:{name:'Midnight', vars:{bg:'#07090d', panel:'#10131a', panel2:'#161a23', hover:'#1c212c', line:'#222836', text:'#e7eaf0', muted:'#7f889b'}},
-  graphite:{name:'Graphite', vars:{bg:'#0b0b0c', panel:'#141415', panel2:'#1b1b1d', hover:'#232326', line:'#2a2a2e', text:'#ececee', muted:'#8b8b93'}},
-  abyss:{name:'Abyss', vars:{bg:'#041012', panel:'#08191c', panel2:'#0d2125', hover:'#12292e', line:'#183439', text:'#e0f0f1', muted:'#78999e'}},
-  ember:{name:'Ember', vars:{bg:'#0d0807', panel:'#170f0c', panel2:'#1f1511', hover:'#281b16', line:'#33231c', text:'#f3e8e2', muted:'#a08a7f'}},
-  glacier:{name:'Glacier', light:true, vars:{bg:'#e6eaf1', panel:'#ffffff', panel2:'#f3f5f9', hover:'#eaeef5', line:'#dbe0e9', text:'#161a25', muted:'#667086'}},
-  paper:{name:'Paper', light:true, vars:{bg:'#ece7de', panel:'#fbf9f5', panel2:'#f3efe7', hover:'#ebe5da', line:'#ddd5c6', text:'#29231b', muted:'#7c7263'}},
-  carbon:{name:'Carbon', glow:['#9ca3af','#4b5563'], vars:{bg:'#000000', panel:'#0a0a0a', panel2:'#121212', hover:'#1a1a1a', line:'#1f1f1f', text:'#f2f2f2', muted:'#8a8a8a'}},
-  aurora:{name:'Aurora', glow:['#c084fc','#2dd4bf'], vars:{bg:'#0a0716', panel:'#120e22', panel2:'#191430', hover:'#211a3d', line:'#2a2248', text:'#ece8ff', muted:'#8d86b0'}},
-  ocean:{name:'Ocean', glow:['#38bdf8','#6366f1'], vars:{bg:'#040a15', panel:'#0a1426', panel2:'#0f1b31', hover:'#15233d', line:'#1c2c4a', text:'#e3ecfb', muted:'#7c8db0'}},
-  forest:{name:'Forest', glow:['#4ade80','#a3e635'], vars:{bg:'#060c08', panel:'#0d1610', panel2:'#131e16', hover:'#19271c', line:'#213025', text:'#e5efe7', muted:'#7f9585'}},
-  slate:{name:'Slate', glow:['#94a3b8','#60a5fa'], vars:{bg:'#11151b', panel:'#191e26', panel2:'#1f252f', hover:'#262d39', line:'#2e3643', text:'#e6eaf0', muted:'#8b95a5'}},
-  dusk:{name:'Dusk', glow:['#fb7185','#f59e0b'], vars:{bg:'#120a10', panel:'#1b1018', panel2:'#24151f', hover:'#2e1b28', line:'#3a2232', text:'#f8e8ef', muted:'#a88797'}},
-  contrast:{name:'Contrast', glow:['#ffffff','#ffffff'], vars:{bg:'#000000', panel:'#000000', panel2:'#0d0d0d', hover:'#262626', line:'#6b6b6b', text:'#ffffff', muted:'#d0d0d0'}},
-  sakura:{name:'Sakura', light:true, glow:['#f472b6','#c084fc'], vars:{bg:'#f6ebef', panel:'#fffafb', panel2:'#fbf1f4', hover:'#f5e4e9', line:'#ecd7dd', text:'#2b1a20', muted:'#8a6d76'}},
-  mint:{name:'Mint', light:true, glow:['#34d399','#22d3ee'], vars:{bg:'#e6f2ed', panel:'#fbfffd', panel2:'#f1f9f5', hover:'#e5f2ec', line:'#d3e6dd', text:'#142520', muted:'#5f7a70'}},
+  // Dark
+  midnight:{name:'Midnight', accent:'#6c8cff', glow:['#6c8cff','#22d3ee'], vars:{bg:'#07090d', panel:'#10131a', panel2:'#161a23', hover:'#1c212c', line:'#222836', text:'#e7eaf0', muted:'#7f889b'}},
+  ocean:{name:'Ocean', accent:'#38bdf8', glow:['#38bdf8','#6366f1'], vars:{bg:'#040a15', panel:'#0a1426', panel2:'#0f1b31', hover:'#15233d', line:'#1c2c4a', text:'#e3ecfb', muted:'#7c8db0'}},
+  aurora:{name:'Aurora', accent:'#c084fc', glow:['#c084fc','#2dd4bf'], vars:{bg:'#0a0716', panel:'#120e22', panel2:'#191430', hover:'#211a3d', line:'#2a2248', text:'#ece8ff', muted:'#8d86b0'}},
+  abyss:{name:'Abyss', accent:'#2dd4bf', glow:['#2dd4bf','#0ea5e9'], vars:{bg:'#041012', panel:'#08191c', panel2:'#0d2125', hover:'#12292e', line:'#183439', text:'#e0f0f1', muted:'#78999e'}},
+  forest:{name:'Forest', accent:'#4ade80', glow:['#4ade80','#a3e635'], vars:{bg:'#060c08', panel:'#0d1610', panel2:'#131e16', hover:'#19271c', line:'#213025', text:'#e5efe7', muted:'#7f9585'}},
+  dusk:{name:'Dusk', accent:'#fb7185', glow:['#fb7185','#f59e0b'], vars:{bg:'#120a10', panel:'#1b1018', panel2:'#24151f', hover:'#2e1b28', line:'#3a2232', text:'#f8e8ef', muted:'#a88797'}},
+  slate:{name:'Slate', accent:'#60a5fa', glow:['#94a3b8','#60a5fa'], vars:{bg:'#11151b', panel:'#191e26', panel2:'#1f252f', hover:'#262d39', line:'#2e3643', text:'#e6eaf0', muted:'#8b95a5'}},
+  fjord:{name:'Fjord', accent:'#88c0d0', glow:['#88c0d0','#b48ead'], vars:{bg:'#1c2028', panel:'#262b35', panel2:'#2c323d', hover:'#333a47', line:'#3a4150', text:'#eceff4', muted:'#8f9bb0'}},
+  mocha:{name:'Mocha', accent:'#e0a060', glow:['#e0a060','#c2410c'], vars:{bg:'#13100d', panel:'#1c1713', panel2:'#241e18', hover:'#2d251e', line:'#372d24', text:'#f3e9df', muted:'#a3907e'}},
+  contrast:{name:'Contrast', accent:'#facc15', glow:['#ffffff','#facc15'], vars:{bg:'#000000', panel:'#000000', panel2:'#0d0d0d', hover:'#262626', line:'#6b6b6b', text:'#ffffff', muted:'#d0d0d0'}},
+  // Light
+  crisp:{name:'Crisp White', light:true, accent:'#0a66ff', glow:['#93c5fd','#c7d2fe'], vars:{bg:'#f5f6f8', panel:'#ffffff', panel2:'#fafbfc', hover:'#f1f3f6', line:'#e2e5ea', text:'#0b0d12', muted:'#5b6270'}},
+  snow:{name:'Snow', light:true, accent:'#111111', glow:['#e5e7eb','#d4d4d8'], vars:{bg:'#ffffff', panel:'#ffffff', panel2:'#fafafa', hover:'#f2f2f2', line:'#e5e5e5', text:'#000000', muted:'#6b6b6b'}},
+  sky:{name:'Sky', light:true, accent:'#0284c7', glow:['#38bdf8','#a5f3fc'], vars:{bg:'#e7f3fd', panel:'#ffffff', panel2:'#f3f9ff', hover:'#e4f0fc', line:'#d0e3f5', text:'#0c1d2e', muted:'#5a7590'}},
+  frost:{name:'Frost', light:true, accent:'#2f7cf6', glow:['#3b82f6','#38bdf8'], vars:{bg:'#eaf1fb', panel:'#ffffff', panel2:'#f4f8fd', hover:'#e8f0fb', line:'#d6e2f2', text:'#0f1a2b', muted:'#5f7190'}},
+  glacier:{name:'Glacier', light:true, accent:'#0ea5e9', glow:['#22d3ee','#818cf8'], vars:{bg:'#e6eaf1', panel:'#ffffff', panel2:'#f3f5f9', hover:'#eaeef5', line:'#dbe0e9', text:'#161a25', muted:'#667086'}},
+  lavender:{name:'Lavender', light:true, accent:'#7c5cf5', glow:['#a78bfa','#60a5fa'], vars:{bg:'#efecfb', panel:'#ffffff', panel2:'#f7f5fe', hover:'#eeeafc', line:'#e0daf5', text:'#1c1730', muted:'#6d6890'}},
+  lagoon:{name:'Lagoon', light:true, accent:'#0d9488', glow:['#2dd4bf','#38bdf8'], vars:{bg:'#e5f4f3', panel:'#ffffff', panel2:'#f2faf9', hover:'#e4f3f1', line:'#d1e8e5', text:'#0f2624', muted:'#5b7c78'}},
+  mint:{name:'Mint', light:true, accent:'#10b981', glow:['#34d399','#a3e635'], vars:{bg:'#e6f2ed', panel:'#fbfffd', panel2:'#f1f9f5', hover:'#e5f2ec', line:'#d3e6dd', text:'#142520', muted:'#5f7a70'}},
+  sunrise:{name:'Sunrise', light:true, accent:'#f97316', glow:['#fb923c','#f472b6'], vars:{bg:'#fbefe6', panel:'#fffdfb', panel2:'#fdf6f0', hover:'#fbeee3', line:'#f0dccd', text:'#2b1d14', muted:'#86705f'}},
+  sakura:{name:'Sakura', light:true, accent:'#ec4899', glow:['#f472b6','#c084fc'], vars:{bg:'#f6ebef', panel:'#fffafb', panel2:'#fbf1f4', hover:'#f5e4e9', line:'#ecd7dd', text:'#2b1a20', muted:'#8a6d76'}},
+  paper:{name:'Paper', light:true, accent:'#b7791f', glow:['#f5c451','#fb923c'], vars:{bg:'#ece7de', panel:'#fbf9f5', panel2:'#f3efe7', hover:'#ebe5da', line:'#ddd5c6', text:'#29231b', muted:'#7c7263'}},
+  // RDX
   rdx:{name:'RDX Black', accent:'#cc0a0a', glow:['#cc0a0a','#7a0606'], vars:{bg:'#0d0d0d', panel:'#141414', panel2:'#1b1b1b', hover:'#232323', line:'#2b2b2b', text:'#ffffff', muted:'#9a9a9a'}},
   rdxwhite:{name:'RDX White', light:true, accent:'#cc0a0a', glow:['#cc0a0a','#ff6b6b'], vars:{bg:'#f0f0f0', panel:'#ffffff', panel2:'#f6f6f6', hover:'#ededed', line:'#dedede', text:'#0d0d0d', muted:'#666666'}},
-  rdxred:{name:'RDX Redline', accent:'#cc0a0a', glow:['#cc0a0a','#cc0a0a'], vars:{bg:'#0d0d0d', panel:'#0d0d0d', panel2:'#161010', hover:'#221414', line:'#4a1212', text:'#ffffff', muted:'#b39a9a'}},
-  rdxgun:{name:'RDX Gunmetal', accent:'#cc0a0a', glow:['#cc0a0a','#6b7280'], vars:{bg:'#18191b', panel:'#212225', panel2:'#28292d', hover:'#303136', line:'#393a40', text:'#f2f2f2', muted:'#a0a2a8'}},
   rdxsteel:{name:'RDX Steel', light:true, accent:'#cc0a0a', glow:['#cc0a0a','#94a3b8'], vars:{bg:'#dfe2e6', panel:'#f7f8f9', panel2:'#eef0f2', hover:'#e6e9ec', line:'#cfd4da', text:'#0d0d0d', muted:'#5f6670'}},
 };
+// Removed themes: a saved choice moves to the closest one left.
+const THEME_RENAMED = {graphite:'midnight', carbon:'rdx', ember:'dusk', rdxred:'rdx', rdxgun:'rdx'};
 const ACCENTS = ['#cc0a0a','#6c8cff','#3ddc97','#22d3ee','#c084fc','#ff7a59','#f5c451','#f472b6','#e5e7eb'];
 const TAGS = ['#f87171','#fb923c','#f5c451','#3ddc97','#22d3ee','#6c8cff','#c084fc'];
 const PRESETS = {
@@ -813,7 +838,7 @@ const PRESETS = {
   six:{label:'Six', spec:['col',['row','p','p','p'],['row','p','p','p']]},
 };
 const miniIcon = (spec, top = true) => spec === 'p' ? (top ? '<span class="mini"><i></i></span>' : '<i></i>') : `<span class="mini m-${spec[0]}">${spec.slice(1).map(s => miniIcon(s, false)).join('')}</span>`;
-const DEFAULT_SETTINGS = {theme:'midnight', accent:'#6c8cff', density:'cozy', radius:12, fontSize:13, glass:true, showHidden:false, millerW:220, sidebar:true, preview:true, sidebarW:232, previewW:300, gap:8, defaultView:'details', folderStyle:'accent', uiScale:100, rowH:32, iconSize:18, tileSize:104, gridR:2, gridC:3, rail:'center', nativeMenu:true, status:false, sideFs:13, sideRow:32, sideIcon:16, sideBars:true, bg:'aurora', panelStyle:'glass', rdxLogo:true, terminal:false, termH:260, termShell:'powershell', termFollow:false};
+const DEFAULT_SETTINGS = {theme:'midnight', accent:'#6c8cff', density:'cozy', radius:12, fontSize:13, glass:true, showHidden:false, millerW:220, sidebar:true, preview:true, sidebarW:232, previewW:300, gap:8, defaultView:'details', folderStyle:'accent', uiScale:100, rowH:32, iconSize:18, tileSize:104, gridR:2, gridC:3, rail:'center', nativeMenu:true, status:false, sideFs:13, sideRow:32, sideIcon:16, sideBars:true, bg:'aurora', panelStyle:'glass', rdxLogo:true, terminal:false, termH:260, termShell:'powershell', termFollow:false, custom:{}, userThemes:{}, glowAmt:100, font:'inter'};
 const DENSITY = {compact:{rowH:26, iconSize:16, tileSize:88}, cozy:{rowH:32, iconSize:18, tileSize:104}, roomy:{rowH:40, iconSize:22, tileSize:128}};
 const Z = () => S.settings.uiScale / 100;
 
@@ -851,6 +876,7 @@ function loadState() {
     const raw = localStorage.getItem(STORE_KEY); if (!raw) return initState();
     const d = JSON.parse(raw);
     S = {settings:{...DEFAULT_SETTINGS, ...d.settings}, panes:d.panes, layout:d.layout, active:d.active, tags:d.tags || {}, preset:d.preset, groups:d.groups || [{id:'g-fav', name:'Favourites', items:[], collapsed:false}], netLocs:d.netLocs || [], collapsed:d.collapsed || {}, railPos:d.railPos || null};
+    if (THEME_RENAMED[S.settings.theme]) S.settings.theme = THEME_RENAMED[S.settings.theme];
     const ids = leafIds(S.layout); if (!ids.length || ids.some(id => !S.panes[id])) throw 0;
     for (const id of ids) { const p = S.panes[id]; p.tabs.forEach(t => { const okp = q => Array.isArray(q) && isRoot(q[0]); if (!okp(t.path)) t.path = [...HOME]; t.back = (t.back || []).filter(okp); t.fwd = (t.fwd || []).filter(okp); t.sel = []; t.filter = ''; delete t.renaming; delete t.editing; }); p.at = clamp(p.at, 0, p.tabs.length - 1); }
     for (const k of Object.keys(S.panes)) if (!ids.includes(k)) delete S.panes[k];
@@ -862,8 +888,24 @@ let _pt; function persist() { clearTimeout(_pt); _pt = setTimeout(() => { try { 
 
 /* ================= theme ================= */
 function lum(hex) { const n = parseInt(hex.slice(1), 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255; return (0.299 * r + 0.587 * g + 0.114 * b) / 255; }
+function mixHex(a, b, w) { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); const x = p(a), y = p(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * w).toString(16).padStart(2, '0')).join(''); }
+const CUSTOM_KEYS = [['bg','Backdrop'],['panel','Panels'],['text','Text'],['muted','Secondary text'],['line','Borders'],['icon','Icons'],['folder','Folders'],['glow1','Glow colour 1'],['glow2','Glow colour 2']];
+const FONTS = {inter:'Inter,"Segoe UI Variable","Segoe UI",system-ui,sans-serif', segoe:'"Segoe UI Variable","Segoe UI",system-ui,sans-serif', arial:'Arial,Helvetica,sans-serif', mono:'"JetBrains Mono",Consolas,monospace'};
+/** The chosen theme with the user's own colour overrides laid on top. */
+function effTheme() {
+  Object.assign(THEMES, S.settings.userThemes || {});
+  const t = THEMES[S.settings.theme] || THEMES.midnight, c = S.settings.custom || {};
+  if (!Object.keys(c).length) return t;
+  const v = {...t.vars};
+  if (c.bg) v.bg = c.bg;
+  if (c.text) v.text = c.text;
+  if (c.panel) { v.panel = c.panel; v.panel2 = mixHex(c.panel, v.text, .035); v.hover = mixHex(c.panel, v.text, .075); v.line = mixHex(c.panel, v.text, .13); }
+  if (c.muted) v.muted = c.muted; else if (c.text || c.panel) v.muted = mixHex(v.text, v.panel, .45);
+  if (c.line) v.line = c.line;
+  return {...t, light: lum(v.panel) > 0.5, vars: v, glow: [c.glow1 || t.glow[0], c.glow2 || t.glow[1]], icon: c.icon || t.icon, folder: c.folder || t.folder};
+}
 function applyTheme() {
-  const s = S.settings, t = THEMES[s.theme] || THEMES.midnight, r = document.documentElement.style;
+  const s = S.settings, t = effTheme(), r = document.documentElement.style;
   for (const [k, v] of Object.entries(t.vars)) r.setProperty('--' + k, v);
   r.setProperty('--accent', s.accent);
   r.setProperty('--accent-ink', lum(s.accent) > 0.62 ? '#0b0d12' : '#ffffff');
@@ -883,9 +925,11 @@ function applyTheme() {
   r.setProperty('--side-fs', s.sideFs + 'px'); r.setProperty('--side-row', s.sideRow + 'px'); r.setProperty('--side-icon', s.sideIcon + 'px');
   document.body.className = document.body.className.replace(/\b(bg|ps)-\w+/g, '').trim(); document.body.classList.add('bg-' + (s.bg || 'aurora'), 'ps-' + ps);
   r.setProperty('--blur', glass ? '24px' : '0px');
-  r.setProperty('--folder', s.folderStyle === 'classic' ? '#f2c14e' : s.folderStyle === 'mono' ? 'color-mix(in srgb, var(--muted) 85%, var(--text))' : `color-mix(in srgb, ${s.accent} 82%, ${t.light ? '#000' : '#fff'})`);
+  r.setProperty('--folder', t.folder ? t.folder : s.folderStyle === 'classic' ? '#f2c14e' : s.folderStyle === 'mono' ? 'color-mix(in srgb, var(--muted) 85%, var(--text))' : `color-mix(in srgb, ${s.accent} 82%, ${t.light ? '#000' : '#fff'})`);
   document.body.classList.toggle('glass', glass);
   document.body.classList.toggle('light', !!t.light);
+  document.body.classList.toggle('cicon', !!t.icon); r.setProperty('--icon-c', t.icon || 'currentColor');
+  r.setProperty('--font', FONTS[s.font] || FONTS.inter); r.setProperty('--glow-o', (s.glowAmt ?? 100) / 100);
   document.documentElement.style.colorScheme = t.light ? 'light' : 'dark';
 }
 
@@ -1073,7 +1117,7 @@ function updateSelection(pid) {
 function topbar() {
   const s = S.settings;
   return `<header class="topbar surface" data-tauri-drag-region>
-    <div class="logo" data-tauri-drag-region>${S.settings.rdxLogo ? `<img class="brand" src="assets/rdx-${THEMES[S.settings.theme]?.light ? 'black' : 'white'}.svg" alt="RDX" draggable="false" data-tauri-drag-region><span class="brand-x">Explorer</span>` : `<div class="logo-mark">${ic('zap')}</div>RDX Explorer`} <small>${API.demo ? 'demo' : 'beta'}</small></div>
+    <div class="logo" data-tauri-drag-region>${S.settings.rdxLogo ? `<img class="brand" src="assets/rdx-${effTheme().light ? 'black' : 'white'}.svg" alt="RDX" draggable="false" data-tauri-drag-region><span class="brand-x">Explorer</span>` : `<div class="logo-mark">${ic('zap')}</div>RDX Explorer`} <small>${API.demo ? 'demo' : 'beta'}</small></div>
     <div class="presets" title="Layout presets">${Object.entries(PRESETS).map(([k, p]) => `<button class="preset ${S.preset === k ? 'on' : ''}" data-act="preset" data-k="${k}" title="${p.label} layout">${miniIcon(p.spec)}</button>`).join('')}</div>
     <div class="spacer" data-tauri-drag-region></div>
     <button class="cmdk" data-act="palette">${ic('search')}<span>Search folders or run a command…</span><kbd>Ctrl K</kbd></button>
@@ -1247,8 +1291,8 @@ function paneHTML(id) {
       <button class="icon-btn sm" data-act="addtab" title="New tab (Ctrl T)">${ic('plus')}</button>
       <div class="pane-actions">
         <div class="quick">
-          <button class="qbtn" data-act="qshell" data-sh="powershell" title="Open PowerShell here">${QI.ps}<span>PowerShell</span></button>
-          <button class="qbtn" data-act="qshell" data-sh="cmd" title="Open Command Prompt here">${QI.cmd}<span>CMD</span></button>
+          <button class="qbtn" data-act="qshell" data-sh="powershell" title="Open PowerShell here (right-click to run as administrator)">${QI.ps}<span>PowerShell</span></button>
+          <button class="qbtn" data-act="qshell" data-sh="cmd" title="Open Command Prompt here (right-click to run as administrator)">${QI.cmd}<span>CMD</span></button>
           <button class="qbtn" data-act="qnew" data-k="folder" title="New folder (Ctrl Shift N)">${QI.folder}<span>Folder</span></button>
           <button class="qbtn" data-act="qnew" data-k="file" title="New text document">${QI.text}<span>Text</span></button>
         </div>
@@ -1421,15 +1465,31 @@ function statusbar() {
 const drawer = $('#drawer'), scrim = $('#scrim');
 function openSettings() { renderSettings(); drawer.classList.add('open'); scrim.classList.add('open'); }
 function closeSettings() { drawer.classList.remove('open'); scrim.classList.remove('open'); }
+let PILL, RANGE;
+function coloursHTML() { const pill = PILL, range = RANGE;
+  const s = S.settings, c = s.custom || {}, t = effTheme(), v = t.vars;
+  const folderNow = s.folderStyle === 'classic' ? '#f2c14e' : s.folderStyle === 'mono' ? v.muted : mixHex(s.accent, t.light ? '#000000' : '#ffffff', .18);
+  const now = {bg:v.bg, panel:v.panel, text:v.text, muted:v.muted, line:v.line, icon:t.icon || v.muted, folder:t.folder || folderNow, glow1:t.glow[0], glow2:t.glow[1]};
+  const ok = x => /^#[0-9a-f]{6}$/i.test(x) ? x : '#888888';
+  const n = Object.keys(c).length;
+  return `<div class="dr-sec"><h3>Your colours</h3>
+    <div class="colgrid">${CUSTOM_KEYS.map(([k, l]) => `<label class="colf ${c[k] ? 'set' : ''}" title="${l}"><input type="color" data-ccol="${k}" value="${ok(now[k])}"><span>${l}</span>${c[k] ? `<button data-act="ccolreset" data-k="${k}" title="Back to the theme's colour">${ic('x')}</button>` : ''}</label>`).join('')}</div>
+    ${range('glowAmt', 'Glow strength', 0, 200, '%', 5)}
+    <div class="field"><label>Font</label>${pill('font', [['inter','Inter'],['segoe','Segoe UI'],['arial','Arial'],['mono','Mono']])}</div>
+    <div class="savetheme"><input id="themeName" placeholder="Name this look" maxlength="24" spellcheck="false"><button class="btn primary" data-act="savetheme">${ic('plus')}Save as theme</button></div>
+    ${n ? `<div style="margin-top:8px"><button class="btn" data-act="ccolclear">${ic('refresh')}Clear my ${n} colour${n > 1 ? 's' : ''}</button></div>` : ''}
+    <div class="dr-note">These sit on top of the theme. Picking another theme clears them, so save the look as a theme first if you want to keep it.</div></div>`;
+}
 function renderSettings() {
   const s = S.settings;
-  const pill = (k, opts) => `<div class="pill">${opts.map(([v, l]) => `<button class="${s[k] === v ? 'on' : ''}" data-set="${k}" data-val="${v}">${l}</button>`).join('')}</div>`;
-  const range = (k, l, min, max, unit = 'px', step = 1) => `<div class="field"><label>${l}</label><div class="rng"><input type="range" data-range="${k}" data-unit="${unit}" min="${min}" max="${max}" step="${step}" value="${s[k]}"><output>${s[k]}${unit}</output></div></div>`;
+  const pill = PILL = (k, opts) => `<div class="pill">${opts.map(([v, l]) => `<button class="${s[k] === v ? 'on' : ''}" data-set="${k}" data-val="${v}">${l}</button>`).join('')}</div>`;
+  const range = RANGE = (k, l, min, max, unit = 'px', step = 1) => `<div class="field"><label>${l}</label><div class="rng"><input type="range" data-range="${k}" data-unit="${unit}" min="${min}" max="${max}" step="${step}" value="${s[k]}"><output>${s[k]}${unit}</output></div></div>`;
   const stepper = (k, l) => `<div class="stepper"><span>${l}</span><button data-act="gridstep" data-k="${k}" data-d="-1">−</button><b>${s[k]}</b><button data-act="gridstep" data-k="${k}" data-d="1">+</button></div>`;
   const az = Math.round((activeTab().zoom || 1) * 100);
   const sw = (k, l) => `<div class="field"><label>${l}</label><button class="switch ${s[k] ? 'on' : ''}" data-toggle="${k}"></button></div>`;
   drawer.innerHTML = `<div class="dr-head"><h2>Customise</h2><button class="icon-btn" data-act="closesettings">${ic('x')}</button></div>
-  <div class="dr-sec"><h3>Theme</h3><div class="themes">${Object.entries(THEMES).map(([k, t]) => `<button class="theme-card ${s.theme === k ? 'on' : ''}" data-set="theme" data-val="${k}"><div class="theme-sw" style="background:${t.vars.bg}"><i style="background:${t.vars.panel2}"></i><i style="background:${t.vars.panel};box-shadow:inset 0 0 0 1px ${t.vars.line}"></i><i style="background:${t.vars.panel};box-shadow:inset 0 0 0 1px ${s.accent}"></i></div><span>${t.name}</span></button>`).join('')}</div></div>
+  <div class="dr-sec"><h3>Theme</h3><div class="themes">${Object.entries(THEMES).map(([k, t]) => `<button class="theme-card ${s.theme === k ? 'on' : ''}" data-set="theme" data-val="${k}"><div class="theme-sw" style="background:radial-gradient(90% 120% at 100% 0%,${t.glow[0]}${t.light ? '55' : '66'},transparent 65%),radial-gradient(80% 110% at 0% 100%,${t.glow[1]}${t.light ? '44' : '55'},transparent 65%),${t.vars.bg}"><i style="background:${t.vars.panel2}"></i><i style="background:${t.vars.panel};box-shadow:inset 0 0 0 1px ${t.vars.line}"></i><i style="background:${t.vars.panel};box-shadow:inset 0 0 0 1.5px ${t.accent}"></i></div><span>${esc(t.name)}</span>${t.user ? `<i class="tdel" data-act="deltheme" data-k="${k}" title="Delete this theme">${ic('x')}</i>` : ''}</button>`).join('')}</div></div>
+  ${coloursHTML()}
   <div class="dr-sec"><h3>Accent</h3><div class="swatches">${ACCENTS.map(a => `<button class="sw ${s.accent === a ? 'on' : ''}" style="background:${a};color:${a}" data-set="accent" data-val="${a}" title="${a}"></button>`).join('')}<label class="pick" title="Custom colour"><input type="color" id="accentPick" value="${s.accent}"></label></div></div>
   <div class="dr-sec"><h3>Layout</h3><div class="preset-grid">${Object.entries(PRESETS).map(([k, p]) => `<button class="preset ${S.preset === k ? 'on' : ''}" data-act="preset" data-k="${k}">${miniIcon(p.spec)}${p.label}</button>`).join('')}</div>
     <div class="gridbuild">${miniIcon(gridSpec(s.gridR, s.gridC))}<div style="flex:1">${stepper('gridC', 'Across')}${stepper('gridR', 'Down')}</div><button class="btn primary" data-act="applygrid">${s.gridC * s.gridR} panes</button></div>
@@ -1483,7 +1543,7 @@ function commands() {
   c.push({g:'Pane', l:'New tab', i:'plus', k:'Ctrl T', run:() => addTab(S.active)});
   c.push({g:'Pane', l:'New folder', i:'folderPlus', k:'Ctrl Shift N', run:() => newFolder(S.active)});
   [['details','list'],['grid','grid'],['columns','columns']].forEach(([v, i], n) => c.push({g:'View', l:`View as ${v}`, i, k:`Ctrl ${n + 1}`, run:() => { tab.view = v; render(); }}));
-  Object.entries(THEMES).forEach(([k, t]) => c.push({g:'Theme', l:`Theme: ${t.name}`, i:'palette', run:() => { S.settings.theme = k; if (t.accent) S.settings.accent = t.accent; render(); }}));
+  Object.entries(THEMES).forEach(([k, t]) => c.push({g:'Theme', l:`Theme: ${t.name}`, i:'palette', run:() => { S.settings.theme = k; S.settings.accent = t.accent; S.settings.custom = {}; applyTheme(); render(); }}));
   c.push({g:'Toggle', l:'Toggle sidebar', i:'sidebar', run:() => { S.settings.sidebar = !S.settings.sidebar; render(); }});
   c.push({g:'Toggle', l:'Toggle preview panel', i:'panelR', run:() => { S.settings.preview = !S.settings.preview; render(); }});
   c.push({g:'Toggle', l:'Toggle hidden files', i:'eye', k:'Ctrl H', run:() => { S.settings.showHidden = !S.settings.showHidden; render(); }});
@@ -1596,6 +1656,7 @@ ctx.addEventListener('click', e => {
     case 'cut': sel(); clipSet('cut'); break;
     case 'clip': sel(); clipSet('copy'); break;
     case 'pastehere': pasteInto(pid); break;
+    case 'qshell': case 'qshelladmin': API.terminal(pathStr(colPath), CTX.sh, b.dataset.cx === 'qshelladmin').catch(err => toast(String(err), 'x')); break;
     case 'sortby': tab.sort = {k: b.dataset.k, d: tab.sort.d}; render(); break;
     case 'sortdir': tab.sort = {k: tab.sort.k, d: +b.dataset.d}; render(); break;
     case 'groupby': tab.group = b.dataset.g || null; render(); break;
@@ -1720,8 +1781,10 @@ function startGutter(e, g) {
 }
 
 document.addEventListener('click', e => {
+  const del = e.target.closest('[data-act="deltheme"]');
+  if (del) { const k = del.dataset.k, ut = {...S.settings.userThemes}; delete ut[k]; delete THEMES[k]; S.settings.userThemes = ut; if (S.settings.theme === k) { S.settings.theme = 'crisp'; S.settings.accent = THEMES.crisp.accent; } applyTheme(); renderSettings(); render(); return; }
   const set = e.target.closest('[data-set]');
-  if (set) { const k = set.dataset.set; S.settings[k] = set.dataset.val; if (k === 'theme' && THEMES[set.dataset.val]?.accent) S.settings.accent = THEMES[set.dataset.val].accent; if (k === 'density') Object.assign(S.settings, DENSITY[set.dataset.val]); applyTheme(); renderSettings(); render(); return; }
+  if (set) { const k = set.dataset.set; S.settings[k] = set.dataset.val; if (k === 'theme' && THEMES[set.dataset.val]) { S.settings.accent = THEMES[set.dataset.val].accent; S.settings.custom = {}; } if (k === 'density') Object.assign(S.settings, DENSITY[set.dataset.val]); applyTheme(); renderSettings(); render(); return; }
   const tg = e.target.closest('[data-toggle]');
   if (tg) { const k = tg.dataset.toggle; S.settings[k] = !S.settings[k]; renderSettings(); render(); return; }
   if (e.target === scrim) return closeSettings();
@@ -1782,7 +1845,16 @@ document.addEventListener('click', e => {
         API.repairDefault().then(defexpApply).catch(fail).finally(() => { DEFEXP.busy = false; renderSettings(); });
         return;
       }
-      case 'reset': try { localStorage.removeItem('rdx-explorer:v1'); } catch (er) {} initState(); renderSettings(); render(); toast('Reset to defaults', 'refresh'); return;
+      case 'ccolreset': { const c = {...S.settings.custom}; delete c[a.dataset.k]; S.settings.custom = c; applyTheme(); renderSettings(); render(); return; }
+      case 'ccolclear': S.settings.custom = {}; applyTheme(); renderSettings(); render(); return;
+      case 'savetheme': {
+        const name = ($('#themeName')?.value || '').trim() || 'My theme', t = effTheme(), k = 'u' + Date.now().toString(36);
+        const th = {name, user:true, light:!!t.light, accent:S.settings.accent, glow:[...t.glow], vars:{...t.vars}};
+        if (t.icon) th.icon = t.icon; if (t.folder) th.folder = t.folder;
+        S.settings.userThemes = {...S.settings.userThemes, [k]: th}; THEMES[k] = th; S.settings.theme = k; S.settings.custom = {};
+        applyTheme(); renderSettings(); render(); toast(`Saved theme “${esc(name)}”`, 'palette'); return;
+      }
+      case 'reset': for (const k of Object.keys(THEMES)) if (THEMES[k].user) delete THEMES[k]; try { localStorage.removeItem('rdx-explorer:v1'); } catch (er) {} initState(); renderSettings(); render(); toast('Reset to defaults', 'refresh'); return;
       case 'nav': { const p = a.dataset.nav.split('/'); if (e.ctrlKey) addTab(S.active, p); else { go(activeTab(), p); render(); } return; }
       case 'pvopen': { const t = activeTab(); if (t.sel.length === 1) openItem(S.active, t.path, t.sel[0]); else toast('Opening folder in system shell…', 'open'); return; }
       case 'pvcopy': { const t = activeTab(); copyText(pathStr(t.sel.length === 1 ? [...t.path, t.sel[0]] : t.path)); return; }
@@ -1840,6 +1912,7 @@ document.addEventListener('contextmenu', e => {
   const grp = e.target.closest('.sidebar [data-grp]'); if (grp) return groupCtx(e, grp.dataset.grp);
   const pid = paneOf(e.target); if (!pid) return;
   S.active = pid;
+  const qs = e.target.closest('[data-act="qshell"]'); if (qs) { const sh = qs.dataset.sh, nm = sh === 'cmd' ? 'Command Prompt' : 'PowerShell'; CTX = {pid, colPath: cur(S.panes[pid]).path, name:null, sh}; return showCtx(e.clientX, e.clientY, cxb('qshell', 'term', 'Open ' + nm + ' here') + cxb('qshelladmin', 'shield', 'Open ' + nm + ' as administrator')); }
   const tabEl = e.target.closest('.tab[data-i]'); if (tabEl) return tabCtx(e, pid, +tabEl.dataset.i);
   const item = e.target.closest('[data-item]'), tab = cur(S.panes[pid]);
   // Windows menu by default; Shift + right-click gives the other one (swappable in Customise).
@@ -1857,8 +1930,10 @@ document.addEventListener('input', e => {
   const t = e.target;
   if (t.dataset.fk === 'filter') { const pid = paneOf(t); const tab = cur(S.panes[pid]); tab.filter = t.value; tab.sel = []; renderPaneBody(pid); renderChrome(); return; }
   if (t.dataset.range) { const k = t.dataset.range; t.nextElementSibling.textContent = t.value + t.dataset.unit; if (k === 'uiScale') return; S.settings[k] = +t.value; if (['rowH','iconSize','tileSize'].includes(k)) S.settings.density = null; applyTheme(); persist(); return; }
+  if (t.dataset.ccol) { S.settings.custom = {...S.settings.custom, [t.dataset.ccol]: t.value}; applyTheme(); persist(); t.closest('.colf')?.classList.add('set'); clearTimeout(t._r); t._r = setTimeout(render, 120); return; }
   if (t.id === 'accentPick') { S.settings.accent = t.value; applyTheme(); persist(); $$('.sw', drawer).forEach(s => s.classList.remove('on')); clearTimeout(t._r); t._r = setTimeout(render, 120); }
 });
+document.addEventListener('change', e => { if (e.target.dataset?.ccol) renderSettings(); });
 document.addEventListener('focusout', e => {
   const t = e.target;
   if (t.dataset?.fk === 'rename') { const pid = paneOf(t); if (pid && cur(S.panes[pid]).renaming) setTimeout(() => commitRename(pid, t.value)); }
@@ -1882,7 +1957,15 @@ document.addEventListener('dragstart', e => {
   const pid = paneOf(item), tab = cur(S.panes[pid]), col = +item.dataset.col, colPath = tab.path.slice(0, col + 1);
   let names = [item.dataset.item];
   if (col === tab.path.length - 1) { if (!tab.sel.includes(item.dataset.item)) { tab.sel = [item.dataset.item]; updateSelection(pid); } names = [...tab.sel]; }
-  DRAG = {src: colPath, names}; e.dataTransfer.effectAllowed = 'copyMove'; e.dataTransfer.setData('text/plain', names.map(n => pathStr([...colPath, n])).join('\n'));
+  const d = DRAG = {src: colPath, names}; const paths = names.map(n => pathStr([...colPath, n]));
+  if (TAURI) {
+    // A browser-style drag can't leave the window, so hand it to Windows as a real file drag.
+    // Drops back onto RDX still arrive as normal dragover/drop events and use DRAG.
+    e.preventDefault();
+    API.dragOut(paths).catch(err => toast(String(err), 'x')).finally(() => setTimeout(() => { if (DRAG === d) DRAG = null; if (dropEl) { dropEl.classList.remove('drop'); dropEl = null; } }, 1500));
+    return;
+  }
+  e.dataTransfer.effectAllowed = 'copyMove'; e.dataTransfer.setData('text/plain', paths.join('\n'));
 });
 let DRAG = null, dropEl = null;
 function dropTarget(e) {

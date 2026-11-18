@@ -165,6 +165,13 @@ async fn shell_menu(window: tauri::WebviewWindow, paths: Vec<String>, background
         .await?
 }
 
+/// Drag files out of RDX into other apps (and back into RDX's own panes).
+#[tauri::command]
+async fn drag_out(window: tauri::WebviewWindow, paths: Vec<String>) -> Result<u32, String> {
+    on_ui(&window, move |hwnd| shell::drag_out(hwnd, &paths).map_err(|e| e.message()))
+        .await?
+}
+
 #[tauri::command]
 async fn properties(window: tauri::WebviewWindow, path: String) -> Result<(), String> {
     on_ui(&window, move |hwnd| shell::properties(hwnd, &path)).await.map(|_| ())
@@ -183,8 +190,11 @@ async fn network_drive_dialog(window: tauri::WebviewWindow, disconnect: bool) ->
 }
 
 #[tauri::command]
-async fn open_terminal(path: String, shell: Option<String>) -> Result<(), String> {
+async fn open_terminal(path: String, shell: Option<String>, admin: Option<bool>) -> Result<(), String> {
     use std::process::Command;
+    if admin == Some(true) {
+        return open_terminal_admin(&path, shell.as_deref());
+    }
     // Plain "open terminal" uses Windows Terminal's default profile; a named shell opens that shell.
     let exe = match shell.as_deref() {
         Some("cmd") => Some("cmd.exe"),
@@ -211,6 +221,40 @@ async fn open_terminal(path: String, shell: Option<String>) -> Result<(), String
         .spawn()
         .map(|_| ())
         .map_err(|e| e.to_string())
+}
+
+/// Runs `file params` elevated (the UAC prompt). Returns the ShellExecute code (> 32 = started).
+fn run_as_admin(file: &str, params: &str) -> isize {
+    use windows_sys::Win32::UI::Shell::ShellExecuteW;
+    use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+    let (op, f, p) = (wide("runas"), wide(file), wide(params));
+    unsafe { ShellExecuteW(std::ptr::null_mut(), op.as_ptr(), f.as_ptr(), p.as_ptr(), std::ptr::null(), SW_SHOWNORMAL) as isize }
+}
+
+/// Opens PowerShell or CMD as administrator in `path`: Windows Terminal if it's installed, else the shell's own window.
+fn open_terminal_admin(path: &str, shell: Option<&str>) -> Result<(), String> {
+    // "C:\" must not end in a backslash or it escapes the closing quote.
+    let dir = if path.ends_with('\\') { format!("{path}.") } else { path.to_string() };
+    let exe = match shell {
+        Some("cmd") => "cmd.exe",
+        Some("pwsh") => "pwsh.exe",
+        _ => "powershell.exe",
+    };
+    let mut r = run_as_admin("wt.exe", &format!("-d \"{dir}\" {exe}"));
+    // 2/3 = Windows Terminal not found: fall back to the plain console window.
+    if r == 2 || r == 3 {
+        let params = if exe == "cmd.exe" {
+            format!("/k cd /d \"{dir}\"")
+        } else {
+            format!("-NoExit -Command \"Set-Location -LiteralPath '{}'\"", dir.replace('\'', "''"))
+        };
+        r = run_as_admin(exe, &params);
+    }
+    match r {
+        r if r > 32 => Ok(()),
+        5 | 1223 => Err("Cancelled: Windows didn't get administrator permission".into()),
+        r => Err(format!("Couldn't start it as administrator (code {r})")),
+    }
 }
 
 trait NewConsole {
@@ -598,7 +642,7 @@ fn main() {
         .manage(term::Terms::default())
         .invoke_handler(tauri::generate_handler![
             init, drives, list_dir, open_path, reveal, rename_path, make_dir, trash_paths, transfer,
-            read_text, dir_size, watch_dirs, shell_menu, properties, network_drive_dialog, open_terminal, make_file,
+            read_text, dir_size, watch_dirs, shell_menu, drag_out, properties, network_drive_dialog, open_terminal, make_file,
             term::term_open, term::term_write, term::term_resize, term::term_close,
             defexp::default_explorer_status, defexp::set_open_folders, defexp::set_win_e,
             defexp::repair_default_explorer, places::cloud_places

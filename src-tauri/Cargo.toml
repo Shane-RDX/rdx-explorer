@@ -1,6 +1,6 @@
 [package]
 name = "rdx-explorer"
-version = "0.1.0"
+version = "1.0.0"
 description = "RDX Explorer — a multi-pane file explorer"
 edition = "2021"
 
@@ -30,6 +30,7 @@ windows-sys = { version = "0.59", features = [
 windows = { version = "0.61", features = [
   "Win32_Foundation",
   "Win32_System_Com",
+  "Win32_System_Ole",
   "Win32_UI_Shell",
   "Win32_UI_Shell_Common",
   "Win32_UI_WindowsAndMessaging",

@@ -134,6 +134,28 @@ pub fn context_menu(hwnd: HWND, paths: &[String], background: bool) -> windows::
     }
 }
 
+/// Starts a real Windows drag of `paths` (items in one folder), the same way File Explorer does,
+/// so they can be dropped on any app: SolidWorks, WhatsApp, Outlook, the desktop, Explorer.
+/// Blocks (pumping messages) until the drop or cancel. Returns the drop effect, 0 if cancelled.
+pub fn drag_out(hwnd: HWND, paths: &[String]) -> windows::core::Result<u32> {
+    use windows::Win32::System::Com::IDataObject;
+    use windows::Win32::System::Ole::{IDropSource, OleInitialize, DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_MOVE};
+    use windows::Win32::UI::Shell::SHDoDragDrop;
+    unsafe {
+        let _ = OleInitialize(None);
+        let pidls = Pidls(paths.iter().map(|p| parse(p)).collect::<windows::core::Result<_>>()?);
+        if pidls.0.is_empty() {
+            return Ok(0);
+        }
+        let mut child: *mut ITEMIDLIST = std::ptr::null_mut();
+        let parent: IShellFolder = SHBindToParent(pidls.0[0], Some(&mut child))?;
+        let children: Vec<*const ITEMIDLIST> = pidls.0.iter().map(|&p| ILFindLastID(p) as *const _).collect();
+        let data: IDataObject = parent.GetUIObjectOf(hwnd, &children, None)?;
+        let effect = SHDoDragDrop(Some(hwnd), &data, None::<&IDropSource>, DROPEFFECT_COPY | DROPEFFECT_MOVE | DROPEFFECT_LINK)?;
+        Ok(effect.0)
+    }
+}
+
 /// Opens the standard Windows Properties dialog for a file or folder.
 pub fn properties(hwnd: HWND, path: &str) -> bool {
     unsafe { SHObjectProperties(Some(hwnd), SHOP_FILEPATH, &HSTRING::from(path), PCWSTR::null()).as_bool() }
