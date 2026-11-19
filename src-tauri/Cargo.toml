@@ -1,6 +1,6 @@
 [package]
 name = "rdx-explorer"
-version = "1.0.3"
+version = "1.0.4"
 description = "RDX Explorer — a multi-pane file explorer"
 edition = "2021"
 
@@ -27,6 +27,7 @@ windows-sys = { version = "0.59", features = [
   "Win32_NetworkManagement_NetManagement",
   "Win32_NetworkManagement_WNet",
   "Win32_Security",
+  "Win32_System_Diagnostics_ToolHelp",
   "Win32_System_LibraryLoader",
   "Win32_System_Performance",
   "Win32_System_SystemInformation",

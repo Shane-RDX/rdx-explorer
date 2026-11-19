@@ -782,8 +782,18 @@ function allDirs() {
 }
 function visiblePaths() { const out = new Set(); for (const id of leafIds(S.layout)) { const t = cur(S.panes[id]); out.add(keyOf(t.path)); if (t.view === 'columns') for (let i = 1; i < t.path.length; i++) out.add(keyOf(t.path.slice(0, i))); } return [...out].map(k => k.split('/')); }
 // Live updates: watch the folders on screen; reload one when Windows reports a change in it.
-let _watched = '';
-function syncWatch() { const ps = visiblePaths().map(pathStr).sort(), sig = ps.join('|'); if (sig !== _watched) { _watched = sig; API.watch(ps).catch(() => {}); } }
+let _watched = '', _shown = new Set();
+function syncWatch() {
+  const vis = visiblePaths(), ps = vis.map(pathStr).sort(), sig = ps.join('|');
+  if (sig === _watched) return;
+  _watched = sig; API.watch(ps).catch(() => {});
+  // A folder only gets change events while it's on screen, so one that comes back into view
+  // (navigated into again, a tab switched to) may have changed meanwhile, e.g. Windows' Extract All
+  // writing into it. Show the remembered listing at once and re-read it in the background.
+  const now = new Set(vis.map(keyOf));
+  vis.forEach(p => { const k = keyOf(p); if (!_shown.has(k) && CACHE.has(k)) loadDir(p, true); });
+  _shown = now;
+}
 const _changeTimers = {};
 API.on('fs-change', dir => { const p = splitPath(dir), k = keyOf(p); if (!CACHE.has(k)) return; clearTimeout(_changeTimers[k]); _changeTimers[k] = setTimeout(() => reload(p).then(scheduleRender), 250); });
 // Copy / move progress from the backend.

@@ -311,6 +311,56 @@ pub fn unregister_all() -> Result<(), String> {
     Ok(())
 }
 
+/// Saved by `--prepare-update`: which pieces were on ("folders", "win_e"), comma separated.
+const UPDATE: &str = "update_restore";
+
+/// An update is in progress (the installer saved the switches and will put them back).
+pub fn updating() -> bool {
+    hkcu().open_subkey(SAVE).ok().and_then(|k| k.get_value::<String, _>(UPDATE).ok()).is_some()
+}
+
+/// Installer, before anything is replaced: remember the switches and stop the Win+E agent so
+/// the exe isn't in use. Leaves folders and drives registered (they only point at a path).
+/// Safe to run twice: a second call keeps what the first one saved.
+pub fn prepare_update() {
+    if !updating() {
+        let mut on = Vec::new();
+        if folders_on() {
+            on.push("folders");
+        }
+        if win_e_on() {
+            on.push("win_e");
+        }
+        if !on.is_empty() {
+            if let Ok(k) = save_key() {
+                let _ = k.set_value(UPDATE, &on.join(","));
+            }
+        }
+    }
+    crate::wine::disable_and_wait();
+    crate::wine::close_other_copies();
+}
+
+/// Installer, after the new files are in place (or when it's cancelled): turn back on whatever
+/// `prepare_update` saved, pointing at `target` (the installed exe), and restart the agent.
+pub fn finish_update(target: &str) -> Result<(), String> {
+    let Some(saved) = take_saved(UPDATE) else { return Ok(()) };
+    let on: Vec<&str> = saved.split(',').collect();
+    let r = (|| -> std::io::Result<()> {
+        if on.contains(&"folders") {
+            set_verb("Directory", "%V", target)?;
+            set_verb("Drive", "%1", target)?;
+        }
+        if on.contains(&"win_e") {
+            set_win_e_key(target)?;
+        }
+        Ok(())
+    })()
+    .map_err(|e| e.to_string());
+    tidy_save_key();
+    r
+}
+
 /// Folders and drives switch. Turning it off also turns Win+E off.
 #[tauri::command]
 pub fn set_open_folders(on: bool) -> Result<Status, String> {

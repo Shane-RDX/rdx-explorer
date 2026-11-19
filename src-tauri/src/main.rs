@@ -626,11 +626,27 @@ async fn read_text(path: String) -> Result<String, String> {
 fn main() {
     // Undo "Replace File Explorer" with no window: used by the uninstaller and from a command line.
     // Must run before the single-instance plugin, which would otherwise hand it to a running copy.
-    if std::env::args().any(|a| a.eq_ignore_ascii_case("--unregister-default")) {
-        std::process::exit(match defexp::unregister_all() {
-            Ok(()) => 0,
-            Err(_) => 1,
-        });
+    let args: Vec<String> = std::env::args().collect();
+    let has = |f: &str| args.iter().any(|a| a.eq_ignore_ascii_case(f));
+    if has("--unregister-default") {
+        // During an update the installer has saved the switches and puts them back afterwards,
+        // so the old uninstaller only needs the Win+E agent out of the way.
+        let r = if defexp::updating() { Ok(()) } else { defexp::unregister_all() };
+        // Wait for the agent and any open window to really exit, so the uninstaller can delete
+        // the exe (it deletes straight after closing the app, before the process is gone).
+        wine::disable_and_wait();
+        wine::close_other_copies();
+        std::process::exit(if r.is_ok() { 0 } else { 1 });
+    }
+    // Installer hooks (windows/hooks.nsh), run from a temporary copy of the new exe.
+    if has("--prepare-update") {
+        defexp::prepare_update();
+        std::process::exit(0);
+    }
+    if let Some(i) = args.iter().position(|a| a.eq_ignore_ascii_case("--finish-update")) {
+        let target = args.get(i + 1).cloned().unwrap_or_default();
+        let ok = !target.is_empty() && std::path::Path::new(&target).is_file() && defexp::finish_update(&target).is_ok();
+        std::process::exit(if ok { 0 } else { 1 });
     }
     // The background Win+E catcher: no window, no Tauri (see wine.rs).
     if std::env::args().any(|a| a == wine::ARG) {
