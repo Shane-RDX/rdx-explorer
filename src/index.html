@@ -151,6 +151,7 @@ body.resizing *{pointer-events:none!important}
 
 .body{font-size:calc(var(--fs) * (.45 + .55 * var(--pz)));flex:1;min-height:0;overflow:auto;position:relative;outline:none}
 .body.view-columns{overflow:hidden}
+.marquee{position:fixed;z-index:50;pointer-events:none;border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent);border-radius:2px}
 .body.drop{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--accent) 70%,transparent);background:color-mix(in srgb,var(--accent) 6%,transparent)}
 .pane-foot{height:28px;flex:none;display:flex;align-items:center;gap:10px;padding:0 12px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden}
 .pane-foot b{color:var(--text);font-weight:500}
@@ -1803,7 +1804,54 @@ document.addEventListener('mousedown', e => {
   if (pid && pid !== S.active) { S.active = pid; renderChrome(); }
   if (e.button === 0 && e.target.closest('[data-railgrip]')) return startRailDrag(e);
   const g = e.target.closest('[data-gutter]'); if (g && e.button === 0 && !e.target.closest('button')) startGutter(e, g);
+  MARQ.ate = false;
+  if (pid && e.button === 0) startMarquee(e, pid);
 });
+
+/* Rubber-band selection: hold the left button on empty space (or on a row away from its icon and
+   name, which stay the drag handle) and drag a box. Ctrl toggles, Shift adds. Client coordinates
+   throughout, so the interface scale (body zoom) doesn't matter. */
+const MARQ = {ate: false};
+function startMarquee(e, pid) {
+  const body = e.target.closest('.body'), tab = cur(S.panes[pid]);
+  if (!body || tab.view === 'columns' || tab.renaming) return;
+  if (e.target.closest('.thead,button,input,a,.tile,.c-name>*,.empty')) return;
+  if (e.target === body && e.offsetX >= body.clientWidth) return; // scrollbar
+  e.preventDefault(); body.focus({preventScroll: true});
+  const ref = () => body.lastElementChild || body;
+  const x0 = e.clientX, y0 = e.clientY, r0 = ref().getBoundingClientRect(), ox = x0 - r0.left, oy = y0 - r0.top;
+  const mode = e.ctrlKey || e.metaKey ? 'xor' : e.shiftKey ? 'add' : 'set', base = [...tab.sel];
+  let mx = x0, my = y0, live = false, box = null, raf = 0;
+  const update = () => {
+    const rb = body.getBoundingClientRect();
+    // Auto-scroll while the pointer is past the top or bottom edge.
+    const edge = 24, over = my < rb.top + edge ? my - rb.top - edge : my > rb.bottom - edge ? my - rb.bottom + edge : 0;
+    if (over) body.scrollTop += Math.max(-40, Math.min(40, over / 2));
+    const r = ref().getBoundingClientRect(), ax = r.left + ox, ay = r.top + oy;
+    const L = Math.min(ax, mx), T = Math.min(ay, my), R = Math.max(ax, mx), B = Math.max(ay, my);
+    const cl = Math.max(L, rb.left), ct = Math.max(T, rb.top), cr = Math.min(R, rb.right), cb = Math.min(B, rb.bottom);
+    Object.assign(box.style, {left: cl + 'px', top: ct + 'px', width: Math.max(0, cr - cl) + 'px', height: Math.max(0, cb - ct) + 'px'});
+    const hits = new Set();
+    $$('[data-item]', body).forEach(el => { const q = el.getBoundingClientRect(); if (q.right > L && q.left < R && q.bottom > T && q.top < B) hits.add(el.dataset.item); });
+    const names = listDir(tab.path, tab).map(n => n.name);
+    const want = n => mode === 'set' ? hits.has(n) : mode === 'add' ? hits.has(n) || base.includes(n) : hits.has(n) !== base.includes(n);
+    const sel = names.filter(want);
+    if (sel.join('\n') !== tab.sel.join('\n')) { tab.sel = sel; updateSelection(pid); }
+    raf = over ? requestAnimationFrame(update) : 0;
+  };
+  const move = ev => {
+    mx = ev.clientX; my = ev.clientY;
+    if (!live) { if (Math.hypot(mx - x0, my - y0) < 4) return; live = true; box = document.createElement('div'); box.className = 'marquee'; document.documentElement.appendChild(box); }
+    if (!raf) update();
+  };
+  const up = () => {
+    removeEventListener('mousemove', move); removeEventListener('mouseup', up); cancelAnimationFrame(raf);
+    if (live) { box.remove(); MARQ.ate = true; persist(); }
+  };
+  addEventListener('mousemove', move); addEventListener('mouseup', up);
+}
+// The click that ends a box drag mustn't also clear or change the selection.
+document.addEventListener('click', e => { if (MARQ.ate) { MARQ.ate = false; e.stopImmediatePropagation(); } }, true);
 function startGutter(e, g) {
   e.preventDefault(); const kind = g.dataset.gutter; let move;
   if (e.detail >= 2 && kind !== 'sidebar' && kind !== 'preview' && kind !== 'term') { const node = findSplit(S.layout, kind); node.sizes = node.sizes.map(() => 1); S.preset = S.preset; render(); return; }

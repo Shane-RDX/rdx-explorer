@@ -1,6 +1,6 @@
 [package]
 name = "rdx-explorer"
-version = "1.0.2"
+version = "1.0.3"
 description = "RDX Explorer — a multi-pane file explorer"
 edition = "2021"
 
