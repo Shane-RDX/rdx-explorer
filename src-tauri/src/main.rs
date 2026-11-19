@@ -467,7 +467,8 @@ struct Progress {
 
 /// Tracks bytes copied and emits throttled "transfer-progress" events.
 struct Reporter {
-    app: AppHandle,
+    /// None in tests (no window to report to).
+    app: Option<AppHandle>,
     done: u64,
     total: u64,
     copy: bool,
@@ -478,7 +479,8 @@ impl Reporter {
     fn tick(&mut self, name: &str, force: bool) {
         if force || self.last.elapsed().as_millis() >= 120 {
             self.last = Instant::now();
-            let _ = self.app.emit(
+            let Some(app) = &self.app else { return };
+            let _ = app.emit(
                 "transfer-progress",
                 Progress { done: self.done, total: self.total, name: name.to_string(), copy: self.copy },
             );
@@ -524,16 +526,104 @@ fn copy_recursive(src: &Path, dst: &Path, rep: &mut Reporter) -> std::io::Result
     }
 }
 
-/// Copy or move items into a folder. Name clashes get " (2)" style names.
+/// Make room for `src` at `dst` when one is a folder and the other a file (can't merge those):
+/// the item in the way goes to the Recycle Bin.
+fn clear_kind_clash(src: &Path, dst: &Path) -> std::io::Result<()> {
+    if let Ok(dm) = fs::symlink_metadata(dst) {
+        if dm.is_dir() != fs::symlink_metadata(src)?.is_dir() {
+            trash::delete(dst).map_err(|e| std::io::Error::other(e.to_string()))?;
+        }
+    }
+    Ok(())
+}
+
+/// A read-only file can't be overwritten until the flag is cleared (File Explorer does the same).
+fn make_writable(p: &Path) {
+    if let Ok(md) = fs::metadata(p) {
+        let mut perm = md.permissions();
+        if perm.readonly() {
+            #[allow(clippy::permissions_set_readonly_false)]
+            perm.set_readonly(false);
+            let _ = fs::set_permissions(p, perm);
+        }
+    }
+}
+
+/// Copy, replacing what's there: folders merge (files with the same name are overwritten,
+/// everything else in the destination stays), files overwrite.
+fn copy_replace(src: &Path, dst: &Path, rep: &mut Reporter) -> std::io::Result<()> {
+    clear_kind_clash(src, dst)?;
+    if fs::symlink_metadata(src)?.is_dir() {
+        fs::create_dir_all(dst)?;
+        for e in fs::read_dir(src)? {
+            let e = e?;
+            copy_replace(&e.path(), &dst.join(e.file_name()), rep)?;
+        }
+        Ok(())
+    } else {
+        make_writable(dst);
+        copy_file_progress(src, dst, rep)
+    }
+}
+
+/// Move, replacing what's there (same merge rules as `copy_replace`).
+fn move_replace(src: &Path, dst: &Path, rep: &mut Reporter) -> std::io::Result<()> {
+    clear_kind_clash(src, dst)?;
+    let src_dir = fs::symlink_metadata(src)?.is_dir();
+    if src_dir && dst.is_dir() {
+        for e in fs::read_dir(src)? {
+            let e = e?;
+            move_replace(&e.path(), &dst.join(e.file_name()), rep)?;
+        }
+        return fs::remove_dir(src);
+    }
+    if !src_dir {
+        make_writable(dst);
+    }
+    // Same drive: a rename (replaces an existing file). Otherwise copy, then remove the original.
+    if fs::rename(src, dst).is_ok() {
+        return Ok(());
+    }
+    let (mut f, mut d) = (0, 0);
+    rep.total += tree_size(src, &mut f, &mut d);
+    copy_replace(src, dst, rep)?;
+    if src_dir {
+        fs::remove_dir_all(src)
+    } else {
+        fs::remove_file(src)
+    }
+}
+
+/// Names in `dest` that the given items would clash with, for asking before a copy or move.
+#[tauri::command]
+fn transfer_clashes(srcs: Vec<String>, dest: String) -> Vec<String> {
+    let dest_p = PathBuf::from(&dest);
+    srcs.iter()
+        .filter_map(|s| {
+            let src = PathBuf::from(s);
+            let name = src.file_name()?.to_string_lossy().into_owned();
+            let target = dest_p.join(&name);
+            // Same item (copying into its own folder) isn't a clash: that makes a copy.
+            let same = src.parent().map(|p| p.to_string_lossy().trim_end_matches('\\').to_lowercase())
+                == Some(dest.trim_end_matches('\\').to_lowercase());
+            (!same && fs::symlink_metadata(&target).is_ok()).then_some(name)
+        })
+        .collect()
+}
+
+/// Copy or move items into a folder. What happens when a name is already taken depends on
+/// `mode`: "rename" (default) gives " (2)" style names, "replace" overwrites (folders merge),
+/// "skip" leaves those items where they are.
 /// Emits "transfer-progress" events while bytes are being copied.
 #[tauri::command]
-async fn transfer(app: AppHandle, srcs: Vec<String>, dest: String, copy: bool) -> Result<u32, String> {
-    tauri::async_runtime::spawn_blocking(move || transfer_blocking(app, srcs, dest, copy))
+async fn transfer(app: AppHandle, srcs: Vec<String>, dest: String, copy: bool, mode: Option<String>) -> Result<u32, String> {
+    let mode = mode.unwrap_or_else(|| "rename".into());
+    tauri::async_runtime::spawn_blocking(move || transfer_blocking(Some(app), srcs, dest, copy, &mode))
         .await
         .map_err(|e| e.to_string())?
 }
 
-fn transfer_blocking(app: AppHandle, srcs: Vec<String>, dest: String, copy: bool) -> Result<u32, String> {
+fn transfer_blocking(app: Option<AppHandle>, srcs: Vec<String>, dest: String, copy: bool, mode: &str) -> Result<u32, String> {
     let mut rep = Reporter { app, done: 0, total: 0, copy, last: Instant::now() };
     if copy {
         let (mut f, mut d) = (0, 0);
@@ -543,21 +633,41 @@ fn transfer_blocking(app: AppHandle, srcs: Vec<String>, dest: String, copy: bool
     if !dest_p.is_dir() {
         return Err("The destination folder doesn't exist.".into());
     }
-    let dest_norm = dest.trim_end_matches('\\').to_lowercase();
+    // Compare paths case-insensitively, with either slash, without a trailing one.
+    let norm = |p: &str| p.replace('/', "\\").trim_end_matches('\\').to_lowercase();
+    let dest_norm = norm(&dest);
     let mut count = 0;
     for s in &srcs {
         let src = PathBuf::from(s);
         let Some(name) = src.file_name().map(|n| n.to_string_lossy().into_owned()) else { continue };
-        let src_norm = s.trim_end_matches('\\').to_lowercase();
+        let src_norm = norm(s);
         if dest_norm == src_norm || dest_norm.starts_with(&format!("{src_norm}\\")) {
             return Err(format!("Can't put “{name}” inside itself."));
         }
-        let parent_norm = src
-            .parent()
-            .map(|p| p.to_string_lossy().trim_end_matches('\\').to_lowercase())
-            .unwrap_or_default();
+        let parent_norm = src.parent().map(|p| norm(&p.to_string_lossy())).unwrap_or_default();
         if !copy && parent_norm == dest_norm {
             continue; // already there
+        }
+        let taken = fs::symlink_metadata(dest_p.join(&name)).is_ok();
+        // Copying into the item's own folder always makes "name (2)"; it can't replace itself.
+        let own_folder = parent_norm == dest_norm;
+        if taken && !own_folder && mode == "skip" {
+            continue;
+        }
+        if taken && !own_folder && mode == "replace" {
+            let target = dest_p.join(&name);
+            let target_norm = norm(&target.to_string_lossy());
+            if src_norm.starts_with(&format!("{target_norm}\\")) {
+                return Err(format!("Can't replace “{name}”: it contains what you're {}.", if copy { "copying" } else { "moving" }));
+            }
+            if copy {
+                copy_replace(&src, &target, &mut rep)
+            } else {
+                move_replace(&src, &target, &mut rep)
+            }
+            .map_err(|e| format!("{name}: {e}"))?;
+            count += 1;
+            continue;
         }
         let target = unique_target(&dest_p, &name);
         if copy {
@@ -671,7 +781,7 @@ fn main() {
         .manage(WatchState::default())
         .manage(term::Terms::default())
         .invoke_handler(tauri::generate_handler![
-            init, drives, list_dir, open_path, reveal, rename_path, make_dir, trash_paths, transfer,
+            init, drives, list_dir, open_path, reveal, rename_path, make_dir, trash_paths, transfer, transfer_clashes,
             read_text, dir_size, watch_dirs, shell_menu, drag_out, properties, network_drive_dialog, open_terminal, make_file,
             term::term_open, term::term_write, term::term_resize, term::term_close,
             defexp::default_explorer_status, defexp::set_open_folders, defexp::set_win_e,
@@ -679,4 +789,108 @@ fn main() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running RDX Explorer");
+}
+
+#[cfg(test)]
+mod transfer_tests {
+    use super::*;
+
+    fn tmp(tag: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("rdx-transfer-{tag}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        d
+    }
+    fn write(p: &Path, s: &str) {
+        fs::create_dir_all(p.parent().unwrap()).unwrap();
+        fs::write(p, s).unwrap();
+    }
+    fn read(p: &Path) -> String {
+        fs::read_to_string(p).unwrap()
+    }
+    fn s(p: &Path) -> String {
+        p.to_string_lossy().into_owned()
+    }
+
+    /// src/Folder {a.txt="new", sub/b.txt="new"}, src/file.txt="new"
+    /// dst/Folder {a.txt="old" (read-only), keep.txt="old"}, dst/file.txt="old"
+    fn setup(tag: &str) -> (PathBuf, PathBuf, PathBuf) {
+        let root = tmp(tag);
+        let (src, dst) = (root.join("src"), root.join("dst"));
+        write(&src.join("Folder/a.txt"), "new");
+        write(&src.join("Folder/sub/b.txt"), "new");
+        write(&src.join("file.txt"), "new");
+        write(&dst.join("Folder/a.txt"), "old");
+        write(&dst.join("Folder/keep.txt"), "old");
+        write(&dst.join("file.txt"), "old");
+        let mut perm = fs::metadata(dst.join("Folder/a.txt")).unwrap().permissions();
+        perm.set_readonly(true);
+        fs::set_permissions(dst.join("Folder/a.txt"), perm).unwrap();
+        (root, src, dst)
+    }
+    fn items(src: &Path) -> Vec<String> {
+        vec![s(&src.join("Folder")), s(&src.join("file.txt"))]
+    }
+
+    #[test]
+    fn clashes_are_reported() {
+        let (root, src, dst) = setup("clash");
+        let mut c = transfer_clashes(items(&src), s(&dst));
+        c.sort();
+        assert_eq!(c, vec!["Folder", "file.txt"]);
+        // Copying into the item's own folder isn't a clash.
+        assert!(transfer_clashes(vec![s(&src.join("file.txt"))], s(&src)).is_empty());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn copy_replace_merges_and_overwrites() {
+        let (root, src, dst) = setup("copyrep");
+        assert_eq!(transfer_blocking(None, items(&src), s(&dst), true, "replace").unwrap(), 2);
+        assert_eq!(read(&dst.join("file.txt")), "new");
+        assert_eq!(read(&dst.join("Folder/a.txt")), "new"); // read-only file overwritten
+        assert_eq!(read(&dst.join("Folder/sub/b.txt")), "new");
+        assert_eq!(read(&dst.join("Folder/keep.txt")), "old"); // merged, not wiped
+        assert!(!dst.join("file (2).txt").exists() && !dst.join("Folder (2)").exists());
+        assert_eq!(read(&src.join("file.txt")), "new"); // copy keeps the originals
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn move_replace_merges_and_removes_source() {
+        let (root, src, dst) = setup("moverep");
+        assert_eq!(transfer_blocking(None, items(&src), s(&dst), false, "replace").unwrap(), 2);
+        assert_eq!(read(&dst.join("file.txt")), "new");
+        assert_eq!(read(&dst.join("Folder/a.txt")), "new");
+        assert_eq!(read(&dst.join("Folder/sub/b.txt")), "new");
+        assert_eq!(read(&dst.join("Folder/keep.txt")), "old");
+        assert!(!src.join("Folder").exists() && !src.join("file.txt").exists());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn keep_both_and_skip() {
+        let (root, src, dst) = setup("keepskip");
+        assert_eq!(transfer_blocking(None, items(&src), s(&dst), true, "rename").unwrap(), 2);
+        assert_eq!(read(&dst.join("file (2).txt")), "new");
+        assert_eq!(read(&dst.join("file.txt")), "old");
+        assert!(dst.join("Folder (2)/sub/b.txt").exists());
+        write(&src.join("extra.txt"), "x");
+        let mut all = items(&src);
+        all.push(s(&src.join("extra.txt")));
+        assert_eq!(transfer_blocking(None, all, s(&dst), false, "skip").unwrap(), 1);
+        assert_eq!(read(&dst.join("file.txt")), "old");
+        assert!(src.join("file.txt").exists() && !src.join("extra.txt").exists());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn replace_refuses_a_folder_that_contains_the_source() {
+        let root = tmp("ancestor");
+        write(&root.join("P/Q/P/x.txt"), "x");
+        let r = transfer_blocking(None, vec![s(&root.join("P/Q/P"))], s(&root), false, "replace");
+        assert!(r.is_err());
+        assert!(root.join("P/Q/P/x.txt").exists());
+        fs::remove_dir_all(root).unwrap();
+    }
 }

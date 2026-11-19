@@ -151,6 +151,24 @@ body.resizing *{pointer-events:none!important}
 
 .body{font-size:calc(var(--fs) * (.45 + .55 * var(--pz)));flex:1;min-height:0;overflow:auto;position:relative;outline:none}
 .body.view-columns{overflow:hidden}
+.clash-wrap{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.35);animation:fadeIn .15s}
+.clash{width:min(460px,100%);max-height:90vh;overflow:auto;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 24px 60px rgba(0,0,0,.45);padding:18px}
+.clash h3{margin:0 0 6px;font-size:15px;font-weight:600;word-break:break-word}
+.clash p{margin:0 0 12px;color:var(--muted);font-size:12.5px}
+.clash ul{list-style:none;margin:0 0 12px;padding:6px 8px;border:1px solid var(--line);border-radius:calc(var(--radius) - 4px);max-height:150px;overflow:auto}
+.clash li{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:2px 0;min-width:0}
+.clash li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.clash li.more{color:var(--muted)}
+.clash-opts{display:grid;gap:6px}
+.clash-opts button{display:grid;grid-template-columns:20px 1fr;column-gap:10px;align-items:center;text-align:left;padding:10px 12px;border-radius:calc(var(--radius) - 4px);border:1px solid var(--line);background:transparent;color:var(--text);cursor:pointer;font:inherit}
+.clash-opts button svg{grid-row:span 2;width:18px;height:18px;color:var(--accent)}
+.clash-opts button b{font-size:13px;font-weight:600}
+.clash-opts button small{color:var(--muted);font-size:11.5px}
+.clash-opts button:hover,.clash-opts button:focus-visible{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent);outline:none}
+.clash-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;font-size:11.5px;color:var(--muted)}
+.clash-foot button{padding:6px 14px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--text);cursor:pointer;font:inherit}
+.clash-foot button:hover{border-color:var(--accent)}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
 .marquee{position:fixed;z-index:50;pointer-events:none;border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent);border-radius:2px}
 .body.drop{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--accent) 70%,transparent);background:color-mix(in srgb,var(--accent) 6%,transparent)}
 .pane-foot{height:28px;flex:none;display:flex;align-items:center;gap:10px;padding:0 12px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden}
@@ -662,7 +680,8 @@ const API = TAURI ? (() => {
     rename: (from, to) => inv('rename_path', {from, to}),
     mkdir: path => inv('make_dir', {path}),
     trash: paths => inv('trash_paths', {paths}),
-    transfer: (srcs, dest, copy) => inv('transfer', {srcs, dest, copy}),
+    transfer: (srcs, dest, copy, mode) => inv('transfer', {srcs, dest, copy, mode}),
+    clashes: (srcs, dest) => inv('transfer_clashes', {srcs, dest}),
     readText: path => inv('read_text', {path}),
     dirSize: path => inv('dir_size', {path}),
     watch: paths => inv('watch_dirs', {paths}),
@@ -704,7 +723,8 @@ const API = TAURI ? (() => {
     rename: (from, to) => { const [d, a] = parentOf(from), b = splitPath(to).at(-1); if (d.children[b]) return Promise.reject('An item with that name already exists.'); const n = d.children[a]; delete d.children[a]; n.name = b; n.ext = extOf(b); d.children[b] = n; return ok(); },
     mkdir: p => { const [d, a] = parentOf(p); d.children[a] = D(a); d.children[a].mtime = Date.now(); return ok(); },
     trash: paths => { paths.forEach(p => { const [d, a] = parentOf(p); delete d.children[a]; }); return ok(); },
-    transfer: (srcs, dest, copy) => { const dd = node(dest); let c = 0; for (const s of srcs) { const [d, a] = parentOf(s); const n = d.children[a]; if (!n || (!copy && d === dd)) continue; const nm = uniqueName(new Set(Object.keys(dd.children)), a); const m = copy ? clone(n) : n; m.name = nm; dd.children[nm] = m; if (!copy) delete d.children[a]; c++; } return ok(c); },
+    clashes: (srcs, dest) => { const dd = node(dest); return ok(srcs.map(s => parentOf(s)).filter(([d, a]) => d !== dd && dd.children[a]).map(([, a]) => a)); },
+    transfer: (srcs, dest, copy, mode) => { const dd = node(dest); let c = 0; for (const s of srcs) { const [d, a] = parentOf(s); const n = d.children[a]; if (!n || (!copy && d === dd)) continue; const taken = d !== dd && dd.children[a]; if (taken && mode === 'skip') continue; const nm = taken && mode === 'replace' ? a : uniqueName(new Set(Object.keys(dd.children)), a); const m = copy ? clone(n) : n; m.name = nm; dd.children[nm] = m; if (!copy) delete d.children[a]; c++; } return ok(c); },
     readText: p => ok(fakeText(node(p))),
     dirSize: p => { const t = {bytes:0, files:0, dirs:-1}; (function w(n) { if (n.type === 'dir') { t.dirs++; Object.values(n.children).forEach(w); } else { t.files++; t.bytes += n.size; } })(node(p)); return ok(t); },
     watch: () => ok(),
@@ -860,7 +880,7 @@ const PRESETS = {
   six:{label:'Six', spec:['col',['row','p','p','p'],['row','p','p','p']]},
 };
 const miniIcon = (spec, top = true) => spec === 'p' ? (top ? '<span class="mini"><i></i></span>' : '<i></i>') : `<span class="mini m-${spec[0]}">${spec.slice(1).map(s => miniIcon(s, false)).join('')}</span>`;
-const DEFAULT_SETTINGS = {theme:'midnight', accent:'#6c8cff', density:'cozy', radius:12, fontSize:13, glass:true, showHidden:false, millerW:220, sidebar:true, preview:true, sidebarW:232, previewW:300, gap:8, defaultView:'details', folderStyle:'accent', uiScale:100, rowH:32, iconSize:18, tileSize:104, gridR:2, gridC:3, rail:'center', nativeMenu:true, status:false, sideFs:13, sideRow:32, sideIcon:16, sideBars:true, bg:'aurora', panelStyle:'glass', rdxLogo:true, terminal:false, termH:260, termShell:'powershell', termFollow:false, sysmon:true, custom:{}, userThemes:{}, glowAmt:100, font:'inter'};
+const DEFAULT_SETTINGS = {theme:'midnight', accent:'#6c8cff', density:'cozy', radius:12, fontSize:13, glass:true, showHidden:false, millerW:220, sidebar:true, preview:true, sidebarW:232, previewW:300, gap:8, defaultView:'details', folderStyle:'accent', uiScale:100, rowH:32, iconSize:18, tileSize:104, gridR:2, gridC:3, rail:'center', nativeMenu:true, status:false, sideFs:13, sideRow:32, sideIcon:16, sideBars:true, bg:'aurora', panelStyle:'glass', rdxLogo:true, terminal:false, termH:260, termShell:'powershell', termFollow:false, sysmon:true, clash:'ask', custom:{}, userThemes:{}, glowAmt:100, font:'inter'};
 const DENSITY = {compact:{rowH:26, iconSize:16, tileSize:88}, cozy:{rowH:32, iconSize:18, tileSize:104}, roomy:{rowH:40, iconSize:22, tileSize:128}};
 const Z = () => S.settings.uiScale / 100;
 
@@ -1569,6 +1589,7 @@ function renderSettings() {
   <div class="dr-sec"><h3>Browsing</h3>
     <div class="field"><label>Default view</label>${pill('defaultView', [['details','Details'],['grid','Grid'],['columns','Columns']])}</div>
     ${sw('showHidden', 'Show hidden files')}
+    <div class="field"><label>When a copy or move hits a name that's taken</label>${pill('clash', [['ask','Ask'],['replace','Replace'],['rename','Keep both'],['skip','Skip']])}</div>
     ${TAURI ? sw('nativeMenu', 'Windows right-click menu') : ''}
     ${TAURI ? '<div class="dr-note">Hold <kbd>Shift</kbd> while right-clicking to get the other menu.</div>' : ''}</div>
   ${TAURI ? defexpHTML() : ''}
@@ -1778,12 +1799,47 @@ async function deleteSel(pid) {
 }
 async function transfer(src, names, destPath, copy) {
   if (!copy && keyOf(src) === keyOf(destPath)) return;
+  const srcs = names.map(n => pathStr([...src, n])), dest = pathStr(destPath);
+  // Names already taken in the destination: ask (or use the Settings choice) what to do.
+  let mode = 'rename';
+  const clashes = keyOf(src) === keyOf(destPath) ? [] : await API.clashes(srcs, dest).catch(() => []);
+  if (clashes.length) {
+    mode = S.settings.clash && S.settings.clash !== 'ask' ? S.settings.clash : await askClash(clashes, destPath, copy, names.length);
+    if (!mode) return;
+    if (mode === 'skip' && clashes.length === names.length) return toast(`Skipped — everything is already in <b>${esc(destPath.at(-1))}</b>`, 'x');
+  }
   toast(`${copy ? 'Copying' : 'Moving'} ${names.length} item${names.length > 1 ? 's' : ''}…`, copy ? 'copy' : 'refresh');
   try {
-    const count = await API.transfer(names.map(n => pathStr([...src, n])), pathStr(destPath), copy);
+    const count = await API.transfer(srcs, dest, copy, mode);
     await reload(src, destPath); render();
-    if (count) toast(`${copy ? 'Copied' : 'Moved'} <b>${count}</b> item${count > 1 ? 's' : ''} to <b>${esc(destPath.at(-1))}</b>`, copy ? 'copy' : 'check');
+    const extra = mode === 'replace' ? ` · replaced ${clashes.length}` : mode === 'skip' ? ` · skipped ${clashes.length}` : '';
+    if (count) toast(`${copy ? 'Copied' : 'Moved'} <b>${count}</b> item${count > 1 ? 's' : ''} to <b>${esc(destPath.at(-1))}</b>${extra}`, copy ? 'copy' : 'check');
   } catch (e) { await reload(src, destPath); render(); fail(e); }
+}
+
+/* Name clash prompt. Resolves to 'replace' | 'rename' | 'skip', or null when cancelled. */
+function askClash(clashes, destPath, copy, total) {
+  return new Promise(resolve => {
+    const n = clashes.length, dirs = clashes.some(c => isDir([...destPath, c]));
+    const shown = clashes.slice(0, 6).map(c => `<li>${iconFor(getNode([...destPath, c]) || {name: c, type: 'file', ext: extOf(c)}, [...destPath, c], 16)}<span>${esc(c)}</span></li>`).join('') + (n > 6 ? `<li class="more">and ${n - 6} more</li>` : '');
+    const el = document.createElement('div'); el.className = 'clash-wrap';
+    el.innerHTML = `<div class="clash" role="dialog" aria-modal="true" aria-labelledby="clashT">
+      <h3 id="clashT">${n === 1 ? `“${esc(clashes[0])}” is already` : `${n} items are already`} in ${esc(destPath.at(-1) || pathStr(destPath))}</h3>
+      <p>${copy ? 'Copying' : 'Moving'} ${total} item${total > 1 ? 's' : ''}. What should happen to the ones with the same name?</p>
+      ${n > 1 ? `<ul>${shown}</ul>` : ''}
+      <div class="clash-opts">
+        <button data-m="replace" class="pri">${ic('refresh')}<b>Replace</b><small>${dirs ? 'Files are overwritten; folders merge, keeping what else is in them' : 'Overwrite what’s there'}</small></button>
+        <button data-m="rename">${ic('copy')}<b>Keep both</b><small>The new ones get a name like “name (2)”</small></button>
+        <button data-m="skip">${ic('x')}<b>Skip</b><small>Leave these out${n < total ? `, ${copy ? 'copy' : 'move'} the rest` : ''}</small></button>
+      </div>
+      <div class="clash-foot"><span>Change the default in Settings → Browsing</span><button data-m="">Cancel</button></div></div>`;
+    const done = m => { el.remove(); removeEventListener('keydown', key, true); resolve(m || null); };
+    // Keys stay inside the prompt (Delete, Enter etc. mustn't reach the panes behind it).
+    const key = e => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); done(null); } };
+    el.addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (b) done(b.dataset.m); else if (e.target === el) done(null); });
+    addEventListener('keydown', key, true);
+    document.body.appendChild(el); el.querySelector('.pri').focus();
+  });
 }
 function copyText(t) { try { navigator.clipboard.writeText(t); } catch (e) {} toast(`Copied <span style="font-family:var(--mono);font-size:11px">${esc(t)}</span>`, 'copy'); }
 
