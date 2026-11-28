@@ -159,6 +159,7 @@ body.resizing *{pointer-events:none!important}
 .clash li{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:2px 0;min-width:0}
 .clash li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .clash li.more{color:var(--muted)}
+.clash ul.lockers li{padding:4px 0}.clash ul.lockers svg.i{flex:none;color:var(--accent)}.clash ul.lockers small{color:var(--muted)}
 .clash-opts{display:grid;gap:6px}
 .clash-opts button{display:grid;grid-template-columns:20px 1fr;column-gap:10px;align-items:center;text-align:left;padding:10px 12px;border-radius:calc(var(--radius) - 4px);border:1px solid var(--line);background:transparent;color:var(--text);cursor:pointer;font:inherit}
 .clash-opts button svg{grid-row:span 2;width:18px;height:18px;color:var(--accent)}
@@ -534,7 +535,7 @@ const NOW = Date.now();
 /* ================= icons ================= */
 const I = {
   chevL:'M15 18l-6-6 6-6', chevR:'M9 18l6-6-6-6', chevD:'M6 9l6 6 6-6', up:'M12 19V5M5 12l7-7 7 7',
-  plus:'M12 5v14M5 12h14', x:'M18 6L6 18M6 6l12 12', sort:'M3 6h18M6 12h12M10 18h4', blank:'',
+  plus:'M12 5v14M5 12h14', x:'M18 6L6 18M6 6l12 12', lock:'M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM7 11V7a5 5 0 0 1 10 0v4', sort:'M3 6h18M6 12h12M10 18h4', blank:'',
   list:'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01',
   grid:'M3.5 3.5h7v7h-7zM13.5 3.5h7v7h-7zM13.5 13.5h7v7h-7zM3.5 13.5h7v7h-7z',
   columns:'M3 4.5h18v15H3zM9 4.5v15M15 4.5v15',
@@ -686,6 +687,7 @@ const API = TAURI ? (() => {
     dirSize: path => inv('dir_size', {path}),
     watch: paths => inv('watch_dirs', {paths}),
     mkfile: path => inv('make_file', {path}),
+    lockedBy: paths => inv('locked_by', {paths}),
     shellMenu: (paths, background) => inv('shell_menu', {paths, background}),
     dragOut: paths => inv('drag_out', {paths}),
     properties: path => inv('properties', {path}),
@@ -731,6 +733,7 @@ const API = TAURI ? (() => {
     on: () => {},
     mkfile: p => { const [d, a] = parentOf(p); d.children[a] = F(a, 0); d.children[a].mtime = Date.now(); return ok(); },
     shellMenu: () => ok(undefined),
+    lockedBy: () => ok([]),
     properties: p => ok(toast('Properties opens the Windows dialog in the desktop app', 'eye')),
     netDialog: () => ok(toast('Map network drive opens the Windows dialog in the desktop app', 'server')),
     terminal: () => ok(toast('Opens Windows Terminal here in the desktop app', 'code')),
@@ -1792,8 +1795,8 @@ async function commitRename(pid, val) {
 }
 async function deleteSel(pid) {
   const tab = cur(S.panes[pid]); if (!tab.sel.length) return;
-  const names = [...tab.sel], dir = [...tab.path];
-  try { await API.trash(names.map(n => pathStr([...dir, n]))); } catch (e) { return fail(e); }
+  const names = [...tab.sel], dir = [...tab.path], paths = names.map(n => pathStr([...dir, n]));
+  try { await API.trash(paths); } catch (e) { return failLocked(e, paths, () => deleteSel(pid)); }
   tab.sel = []; await reload(dir); render();
   toast(`Moved <b>${names.length}</b> item${names.length > 1 ? 's' : ''} to the Recycle Bin`, 'trash');
 }
@@ -1840,6 +1843,34 @@ function askClash(clashes, destPath, copy, total) {
     addEventListener('keydown', key, true);
     document.body.appendChild(el); el.querySelector('.pri').focus();
   });
+}
+/* A delete (or move) failed: if a program has the files open, name it instead of just quoting Windows.
+   `retry` runs again from the dialog's "Try again" once the user has closed the program. */
+async function failLocked(err, paths, retry) {
+  let lockers = [];
+  try { lockers = await API.lockedBy(paths); } catch (e) {}
+  if (!lockers.length) return fail(err);
+  const el = document.createElement('div'); el.className = 'clash-wrap';
+  const who = lockers.map(l => {
+    const files = l.files.map(f => f.split('\\').pop());
+    const detail = files.length ? files.slice(0, 3).map(esc).join(', ') + (files.length > 3 ? ` and ${files.length - 3} more` : '')
+                                : (l.exe && l.exe.toLowerCase() !== l.name.toLowerCase() ? esc(l.exe) : 'has one of these items open');
+    return `<li>${ic('lock')}<span><b>${esc(l.name)}</b><small> · ${detail}</small></span></li>`;
+  }).join('');
+  const one = paths.length === 1, nm = paths[0].split('\\').pop();
+  el.innerHTML = `<div class="clash" role="dialog" aria-modal="true" aria-labelledby="lockT">
+    <h3 id="lockT">${one ? `“${esc(nm)}” is` : `${paths.length} items are`} in use</h3>
+    <p>${lockers.length === 1 ? 'This program has' : 'These programs have'} ${one ? 'it' : 'some of them'} open. Close ${lockers.length === 1 ? 'it' : 'them'} (or the file inside ${lockers.length === 1 ? 'it' : 'them'}), then try again.</p>
+    <ul class="lockers">${who}</ul>
+    <div class="clash-opts">
+      <button data-m="retry" class="pri">${ic('refresh')}<b>Try again</b><small>Delete now that the program is closed</small></button>
+    </div>
+    <div class="clash-foot"><span title="${esc(String(err))}">Windows said: ${esc(String(err).slice(0, 60))}${String(err).length > 60 ? '…' : ''}</span><button data-m="">Close</button></div></div>`;
+  const done = m => { el.remove(); removeEventListener('keydown', key, true); if (m === 'retry') retry(); };
+  const key = e => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); done(null); } };
+  el.addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (b) done(b.dataset.m); else if (e.target === el) done(null); });
+  addEventListener('keydown', key, true);
+  document.body.appendChild(el); el.querySelector('.pri').focus();
 }
 function copyText(t) { try { navigator.clipboard.writeText(t); } catch (e) {} toast(`Copied <span style="font-family:var(--mono);font-size:11px">${esc(t)}</span>`, 'copy'); }
 
