@@ -175,7 +175,7 @@ pub struct Status {
 }
 
 /// The installed copy of RDX Explorer, if any (per-user install first).
-fn installed_copy() -> Option<PathBuf> {
+pub(crate) fn installed_copy() -> Option<PathBuf> {
     ["LOCALAPPDATA", "ProgramFiles"]
         .iter()
         .filter_map(|v| std::env::var_os(v).map(|b| PathBuf::from(b).join("RDX Explorer").join("rdx-explorer.exe")))

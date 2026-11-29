@@ -159,6 +159,13 @@ body.resizing *{pointer-events:none!important}
 .clash li{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:2px 0;min-width:0}
 .clash li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .clash li.more{color:var(--muted)}
+.upd{margin:8px 0 10px;padding:12px;border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line));border-radius:calc(var(--radius) - 4px);background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.upd-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:13px}.upd-head span{color:var(--muted);font-size:11.5px}
+.upd-notes{margin:8px 0 6px;max-height:140px;overflow:auto;white-space:pre-wrap;font-size:12px;color:color-mix(in srgb,var(--text) 85%,var(--muted));line-height:1.45}
+.upd-link{display:inline-block;margin-bottom:10px;font-size:11.5px;color:var(--accent);text-decoration:none}.upd-link:hover{text-decoration:underline}
+.upd .btn.grow{width:100%}
+.dr-adv{margin-top:10px}.dr-adv summary{cursor:pointer;font-size:12px;color:var(--muted);user-select:none}.dr-adv summary:hover{color:var(--text)}
+.txt{width:100%;box-sizing:border-box;margin-top:8px;height:30px;padding:0 9px;border-radius:calc(var(--radius) - 4px);border:1px solid var(--line);background:var(--panel2);color:var(--text);outline:none;font:inherit;font-size:12px}.txt:focus{border-color:var(--accent)}
 .clash ul.lockers li{padding:4px 0}.clash ul.lockers svg.i{flex:none;color:var(--accent)}.clash ul.lockers small{color:var(--muted)}
 .clash-opts{display:grid;gap:6px}
 .clash-opts button{display:grid;grid-template-columns:20px 1fr;column-gap:10px;align-items:center;text-align:left;padding:10px 12px;border-radius:calc(var(--radius) - 4px);border:1px solid var(--line);background:transparent;color:var(--text);cursor:pointer;font:inherit}
@@ -688,6 +695,8 @@ const API = TAURI ? (() => {
     watch: paths => inv('watch_dirs', {paths}),
     mkfile: path => inv('make_file', {path}),
     lockedBy: paths => inv('locked_by', {paths}),
+    updateCheck: token => inv('update_check', {token: token || null}),
+    updateInstall: (token, assetUrl, name, size) => inv('update_install', {token: token || null, assetUrl, name, size}),
     shellMenu: (paths, background) => inv('shell_menu', {paths, background}),
     dragOut: paths => inv('drag_out', {paths}),
     properties: path => inv('properties', {path}),
@@ -734,6 +743,8 @@ const API = TAURI ? (() => {
     mkfile: p => { const [d, a] = parentOf(p); d.children[a] = F(a, 0); d.children[a].mtime = Date.now(); return ok(); },
     shellMenu: () => ok(undefined),
     lockedBy: () => ok([]),
+    updateCheck: () => ok({current:'demo', latest:'demo', available:false, name:'', notes:'', published:'', url:'', asset_name:'', asset_size:0, asset_url:''}),
+    updateInstall: () => ok(),
     properties: p => ok(toast('Properties opens the Windows dialog in the desktop app', 'eye')),
     netDialog: () => ok(toast('Map network drive opens the Windows dialog in the desktop app', 'server')),
     terminal: () => ok(toast('Opens Windows Terminal here in the desktop app', 'code')),
@@ -746,7 +757,61 @@ const API = TAURI ? (() => {
 let DRIVES = {}, HOME = ['C:'], KNOWN = [];
 // "Replace File Explorer" state, read from the registry by the backend (see defexp.rs).
 let VERSION = '';
+// Update check (Customise → About): state → idle | checking | none | available | downloading | installing | error.
+const UPD = {state: 'idle', info: null, error: '', done: 0, total: 0, at: 0};
 const DEFEXP = {folders: false, win_e: false, registered: null, registered_ok: true, stale: false, other: null, blocked: null, busy: false};
+function updateHTML() {
+  const u = UPD, i = u.info;
+  const ago = u.at ? (Date.now() - u.at < 60e3 ? 'just now' : fmtDate(u.at)) : '';
+  switch (u.state) {
+    case 'none': return `<div class="dr-note">${ic('check')} You're up to date${ago ? ` (checked ${ago})` : ''}.</div>`;
+    case 'error': return `<div class="dr-note" style="color:#e5484d"><b>Couldn't check:</b> ${esc(u.error)}</div>`;
+    case 'available': case 'downloading': case 'installing': {
+      if (!i) return '';
+      const notes = (i.notes || '').replace(/\r/g, '').replace(/^#+\s*/gm, '').trim();
+      const when = i.published ? fmtDate(Date.parse(i.published)) : '';
+      let action;
+      if (u.state === 'downloading') {
+        const pct = u.total ? Math.min(100, u.done / u.total * 100) : 0;
+        action = `<div class="pg-bar" style="margin:8px 0 4px"><i style="width:${pct.toFixed(0)}%"></i></div><div class="dr-note">Downloading ${esc(i.asset_name)} · ${fmtSize(u.done)}${u.total ? ' of ' + fmtSize(u.total) : ''}</div>`;
+      } else if (u.state === 'installing') {
+        action = `<div class="dr-note">${ic('zap')} Installing… RDX Explorer closes and reopens by itself.</div>`;
+      } else if (i.asset_url) {
+        action = `<button class="btn primary grow" data-act="updinstall">${ic('download')}Download and install ${esc(i.latest)}${i.asset_size ? ` (${fmtSize(i.asset_size)})` : ''}</button>`;
+      } else {
+        action = `<div class="dr-note">This release has no installer attached yet (the GitHub build may still be running).</div>`;
+      }
+      return `<div class="upd"><div class="upd-head"><b>${esc(i.latest)} is available</b>${when ? `<span>${esc(when)}</span>` : ''}</div>
+        ${notes ? `<div class="upd-notes">${esc(notes.slice(0, 1500))}${notes.length > 1500 ? '…' : ''}</div>` : ''}
+        ${i.url ? `<a href="#" data-act="updnotes" class="upd-link">Release notes on GitHub</a>` : ''}
+        ${action}</div>`;
+    }
+    default: return '';
+  }
+}
+/* Ask GitHub for the newest release. `quiet`: at start-up, only speak up if there is one. */
+async function checkForUpdates(quiet) {
+  if (UPD.state === 'checking' || UPD.state === 'downloading' || UPD.state === 'installing') return;
+  UPD.state = 'checking'; UPD.error = ''; if (!quiet) renderSettings();
+  try {
+    const info = await API.updateCheck(S.settings.ghToken);
+    UPD.info = info; UPD.at = Date.now(); UPD.state = info.available ? 'available' : 'none';
+    S.settings.updLast = UPD.at; persist();
+    if (quiet && info.available) toast(`RDX Explorer <b>${esc(info.latest)}</b> is available`, 'download', 'See what’s new', () => { openSettings(); drawer.querySelector('.upd')?.scrollIntoView({block: 'center'}); });
+  } catch (e) {
+    UPD.state = 'error'; UPD.error = String(e);
+    if (quiet) return; // nothing to say at start-up; About shows it next time it's opened
+  }
+  if (drawer.classList.contains('open')) renderSettings();
+}
+async function installUpdate() {
+  const i = UPD.info; if (!i || !i.asset_url || UPD.state !== 'available') return;
+  UPD.state = 'downloading'; UPD.done = 0; UPD.total = i.asset_size; renderSettings();
+  try {
+    await API.updateInstall(S.settings.ghToken, i.asset_url, i.asset_name, i.asset_size);
+    UPD.state = 'installing'; renderSettings();
+  } catch (e) { UPD.state = 'available'; renderSettings(); fail(e); }
+}
 function defexpApply(st) {
   Object.assign(DEFEXP, st);
   if (st && st.notice) toast(esc(st.notice), 'zap', 'OK', () => {});
@@ -883,7 +948,7 @@ const PRESETS = {
   six:{label:'Six', spec:['col',['row','p','p','p'],['row','p','p','p']]},
 };
 const miniIcon = (spec, top = true) => spec === 'p' ? (top ? '<span class="mini"><i></i></span>' : '<i></i>') : `<span class="mini m-${spec[0]}">${spec.slice(1).map(s => miniIcon(s, false)).join('')}</span>`;
-const DEFAULT_SETTINGS = {theme:'midnight', accent:'#6c8cff', density:'cozy', radius:12, fontSize:13, glass:true, showHidden:false, millerW:220, sidebar:true, preview:true, sidebarW:232, previewW:300, gap:8, defaultView:'details', folderStyle:'accent', uiScale:100, rowH:32, iconSize:18, tileSize:104, gridR:2, gridC:3, rail:'center', nativeMenu:true, status:false, sideFs:13, sideRow:32, sideIcon:16, sideBars:true, bg:'aurora', panelStyle:'glass', rdxLogo:true, terminal:false, termH:260, termShell:'powershell', termFollow:false, sysmon:true, clash:'ask', custom:{}, userThemes:{}, glowAmt:100, font:'inter'};
+const DEFAULT_SETTINGS = {theme:'midnight', accent:'#6c8cff', density:'cozy', radius:12, fontSize:13, glass:true, showHidden:false, millerW:220, sidebar:true, preview:true, sidebarW:232, previewW:300, gap:8, defaultView:'details', folderStyle:'accent', uiScale:100, rowH:32, iconSize:18, tileSize:104, gridR:2, gridC:3, rail:'center', nativeMenu:true, status:false, sideFs:13, sideRow:32, sideIcon:16, sideBars:true, bg:'aurora', panelStyle:'glass', rdxLogo:true, terminal:false, termH:260, termShell:'powershell', termFollow:false, sysmon:true, clash:'ask', custom:{}, userThemes:{}, glowAmt:100, font:'inter', updateCheck:true, ghToken:''};
 const DENSITY = {compact:{rowH:26, iconSize:16, tileSize:88}, cozy:{rowH:32, iconSize:18, tileSize:104}, roomy:{rowH:40, iconSize:22, tileSize:128}};
 const Z = () => S.settings.uiScale / 100;
 
@@ -1596,7 +1661,12 @@ function renderSettings() {
     ${TAURI ? sw('nativeMenu', 'Windows right-click menu') : ''}
     ${TAURI ? '<div class="dr-note">Hold <kbd>Shift</kbd> while right-clicking to get the other menu.</div>' : ''}</div>
   ${TAURI ? defexpHTML() : ''}
-  <div class="dr-sec"><h3>About</h3><div class="field"><label>RDX Explorer ${API.demo ? '(demo)' : VERSION ? 'version ' + esc(VERSION) : ''}</label><button class="btn" data-act="defexpget">${ic('download')}Releases</button></div></div>
+  <div class="dr-sec"><h3>About</h3>
+    <div class="field"><label>RDX Explorer ${API.demo ? '(demo)' : VERSION ? 'version <b>' + esc(VERSION) + '</b>' : ''}</label><button class="btn" data-act="updcheck" ${UPD.state === 'checking' || UPD.state === 'downloading' || UPD.state === 'installing' ? 'disabled' : ''}>${ic('refresh')}${UPD.state === 'checking' ? 'Checking…' : 'Check for updates'}</button></div>
+    ${updateHTML()}
+    ${TAURI ? sw('updateCheck', 'Check for updates when the app starts') : ''}
+    <div class="field"><label>All releases on GitHub</label><button class="btn" data-act="defexpget">${ic('open')}Open</button></div>
+    ${TAURI ? `<details class="dr-adv"><summary>GitHub token</summary><input class="txt" type="password" data-text="ghToken" value="${esc(s.ghToken || '')}" placeholder="github_pat_…" autocomplete="off" spellcheck="false"><div class="dr-note">Only needed while the repository is private: a fine-grained personal access token with read-only <b>Contents</b> on rdx-explorer. Stored on this PC only.</div></details>` : ''}</div>
   <div class="dr-sec" style="border:0;display:flex;gap:8px"><button class="btn grow" data-act="reset">${ic('refresh')}Reset everything</button></div>`;
 }
 
@@ -2030,6 +2100,9 @@ document.addEventListener('click', e => {
       }
       case 'defexpopen': API.open(DEFEXP.installed).catch(fail); return;
       case 'defexpget': API.open('https://github.com/Shane-RDX/rdx-explorer/releases/latest').catch(fail); return;
+      case 'updcheck': checkForUpdates(false); return;
+      case 'updinstall': installUpdate(); return;
+      case 'updnotes': if (UPD.info?.url) API.open(UPD.info.url).catch(fail); return;
       case 'defexpfix': {
         if (DEFEXP.busy) return; DEFEXP.busy = true; renderSettings();
         API.repairDefault().then(defexpApply).catch(fail).finally(() => { DEFEXP.busy = false; renderSettings(); });
@@ -2124,6 +2197,7 @@ document.addEventListener('input', e => {
   if (t.id === 'accentPick') { S.settings.accent = t.value; applyTheme(); persist(); $$('.sw', drawer).forEach(s => s.classList.remove('on')); clearTimeout(t._r); t._r = setTimeout(render, 120); }
 });
 document.addEventListener('change', e => { if (e.target.dataset?.ccol) renderSettings(); });
+document.addEventListener('input', e => { const k = e.target.dataset?.text; if (k) { S.settings[k] = e.target.value; persist(); } });
 document.addEventListener('focusout', e => {
   const t = e.target;
   if (t.dataset?.fk === 'rename') { const pid = paneOf(t); if (pid && cur(S.panes[pid]).renaming) setTimeout(() => commitRename(pid, t.value)); }
@@ -2322,7 +2396,15 @@ API.init().then(info => {
   if (info.start) { const p = splitPath(info.start); if (p.length && isRoot(p[0])) { go(activeTab(), p); } }
   render();
   if (TAURI) API.defStatus().then(defexpApply).catch(() => {});
-  if (TAURI) API.version().then(v => { VERSION = v; render(); }).catch(() => {});
+  if (TAURI) API.version().then(v => {
+    VERSION = v; render();
+    // Just updated: say so once.
+    if (S.settings.lastVersion && S.settings.lastVersion !== v) setTimeout(() => toast(`Updated to <b>RDX Explorer ${esc(v)}</b>`, 'zap'), 3000);
+    S.settings.lastVersion = v; persist();
+  }).catch(() => {});
+  if (TAURI) API.on('update-progress', p => { UPD.done = p.done; UPD.total = p.total; if (UPD.state === 'downloading' && drawer.classList.contains('open')) renderSettings(); });
+  // Once a day, quietly: a toast only if there is something newer.
+  if (TAURI && S.settings.updateCheck !== false && Date.now() - (S.settings.updLast || 0) > 20 * 3600e3) setTimeout(() => checkForUpdates(true), 6000);
   loadCloud();
   // Already running and asked again: a folder opens in a new tab, plain Win+E just brings the window forward.
   API.on('open-path', path => { if (!path) return; const p = splitPath(path); if (p.length && isRoot(p[0])) { addTab(S.active, p); toast(`Opened ${esc(p.at(-1))}`, 'folder'); } });

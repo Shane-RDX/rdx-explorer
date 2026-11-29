@@ -53,6 +53,12 @@ You can also open `src/index.html` straight in a browser to try the UI in demo m
 | `src-tauri/src/term.rs` | Built-in terminal (ConPTY) |
 | `src-tauri/src/defexp.rs` | "Replace File Explorer" (Win+E and folder opening) |
 
+## Updating
+
+Customise → About shows the version and a **Check for updates** button. It asks GitHub for the latest release; if there is a newer one, **Download and install** fetches the setup exe and runs it quietly — RDX Explorer closes, updates, and reopens, keeping the Replace File Explorer switches. The app also checks once a day when it starts and shows a small notice if something newer is out (switch off under About).
+
+While the repository is private, GitHub needs a token for this: create a fine-grained personal access token with read-only **Contents** on rdx-explorer and paste it under About → GitHub token. Once the repository is public no token is needed.
+
 ## Replace File Explorer
 
 Customise → Windows has two switches: **Open folders and drives in RDX Explorer**, and **Also take over Win+E** (off by default, needs the first one). They can only be turned on from an **installed** copy (the setup exe), never a portable or OneDrive copy, because Windows breaks if the registered exe is moved or deleted.
