@@ -48,7 +48,8 @@ You can also open `src/index.html` straight in a browser to try the UI in demo m
 | `src/index.html` | The whole frontend (UI, themes, layout, settings) |
 | `src/vendor/` | xterm.js for the built-in terminal |
 | `src/assets/` | RDX logos |
-| `src-tauri/src/main.rs` | File system, drives, network, copy/move, watcher |
+| `src-tauri/src/main.rs` | File system, drives, network, watcher |
+| `src-tauri/src/transfers.rs` | Copy/move with progress, pause/resume and cancel (unit-tested) |
 | `src-tauri/src/shell.rs` | Windows right-click menu and Properties |
 | `src-tauri/src/term.rs` | Built-in terminal (ConPTY) |
 | `src-tauri/src/defexp.rs` | "Replace File Explorer" (Win+E and folder opening) |

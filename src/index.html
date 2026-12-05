@@ -343,14 +343,24 @@ body.bg-grid::before{filter:none;inset:0;opacity:1;
 body.ps-outline .surface{background:transparent;backdrop-filter:none}
 body.ps-outline .pane.active{background:color-mix(in srgb,var(--accent) 4%,transparent)}
 /* progress card */
-.progress{position:fixed;right:calc(var(--gap) + 12px);bottom:44px;z-index:69;width:300px;padding:12px 14px;border-radius:var(--radius);background:color-mix(in srgb,var(--panel2) 96%,transparent);border:1px solid var(--line);box-shadow:0 20px 50px -12px rgba(0,0,0,.6);backdrop-filter:blur(20px);opacity:0;transform:translateY(12px);pointer-events:none;transition:all .2s}
-.progress.show{opacity:1;transform:none}
+.progress-stack{position:fixed;right:calc(var(--gap) + 12px);bottom:44px;z-index:69;width:300px;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.progress{padding:12px 14px;border-radius:var(--radius);background:color-mix(in srgb,var(--panel2) 96%,transparent);border:1px solid var(--line);box-shadow:0 20px 50px -12px rgba(0,0,0,.6);backdrop-filter:blur(20px);opacity:0;transform:translateY(12px);pointer-events:none;transition:all .2s}
+.progress.show{opacity:1;transform:none;pointer-events:auto}
 .pg-top{display:flex;align-items:center;gap:8px}
 .pg-top svg.i{color:var(--accent)}
 .pg-top span{margin-left:auto;font:600 12px var(--mono);color:var(--accent)}
+.pg-top .pg-ic{margin:0;display:flex;font:inherit}
 .pg-bar{height:6px;border-radius:6px;background:var(--line);margin:10px 0 7px;overflow:hidden}
 .pg-bar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--accent),color-mix(in srgb,var(--accent) 50%,#22d3ee));transition:width .15s}
 .pg-sub{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pg-btns{display:flex;gap:6px;margin-top:10px}
+.pg-btns button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:5px 10px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--text);cursor:pointer;font:inherit;font-size:12px}
+.pg-btns button:hover:not(:disabled){border-color:var(--accent)}
+.pg-btns button:disabled{opacity:.45;cursor:default}
+.pg-btns svg.i{width:14px;height:14px}
+.pg-btns button[data-x=cancel]:hover:not(:disabled){border-color:#f87171;color:#f87171}
+.progress.paused .pg-top svg.i,.progress.paused .pg-top span{color:var(--muted)}
+.progress.paused .pg-bar i{background:var(--muted);transition:none}
 /* media previews */
 .pv-pdf{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
 .pv-hero:has(.pv-pdf){aspect-ratio:3/4}
@@ -526,7 +536,7 @@ input[type=range]{width:140px;accent-color:var(--accent)}
 <div class="palette" id="palette"></div>
 <div class="ctx" id="ctx"></div>
 <div class="toast" id="toast"></div>
-<div class="progress" id="progress"></div>
+<div class="progress-stack" id="progress"></div>
 
 <script>
 /* ================= utils ================= */
@@ -572,6 +582,7 @@ const I = {
   max:'M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7', min:'M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7',
   rotate:'M21 12a9 9 0 1 1-2.6-6.4M21 3v6h-6', equal:'M3 4.5h18v15H3zM9 4.5v15M15 4.5v15M5.5 12h1M17.5 12h1', zoom:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-3.8-3.8M8 11h6M11 8v6',
   undo:'M3 7v6h6M3 13a9 9 0 1 0 3-7.7L3 8', moveR:'M4 12h15M13 6l6 6-6 6',
+  pause:'M9 5v14M15 5v14', play:'M7 4.5v15l12-7.5z',
   scissors:'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12',
   clip:'M8 4h8v3H8zM8 5.5H6.5A1.5 1.5 0 0 0 5 7v12.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V7a1.5 1.5 0 0 0-1.5-1.5H16',
   paste:'M8 4h8v3H8zM8 5.5H6.5A1.5 1.5 0 0 0 5 7v12.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V7a1.5 1.5 0 0 0-1.5-1.5H16M12 11v6M9 14l3 3 3-3',
@@ -688,7 +699,8 @@ const API = TAURI ? (() => {
     rename: (from, to) => inv('rename_path', {from, to}),
     mkdir: path => inv('make_dir', {path}),
     trash: paths => inv('trash_paths', {paths}),
-    transfer: (srcs, dest, copy, mode) => inv('transfer', {srcs, dest, copy, mode}),
+    transfer: (id, srcs, dest, copy, mode) => inv('transfer', {id, srcs, dest, copy, mode}),
+    transferCtl: (id, action) => inv('transfer_control', {id, action}),
     clashes: (srcs, dest) => inv('transfer_clashes', {srcs, dest}),
     readText: path => inv('read_text', {path}),
     dirSize: path => inv('dir_size', {path}),
@@ -735,7 +747,8 @@ const API = TAURI ? (() => {
     mkdir: p => { const [d, a] = parentOf(p); d.children[a] = D(a); d.children[a].mtime = Date.now(); return ok(); },
     trash: paths => { paths.forEach(p => { const [d, a] = parentOf(p); delete d.children[a]; }); return ok(); },
     clashes: (srcs, dest) => { const dd = node(dest); return ok(srcs.map(s => parentOf(s)).filter(([d, a]) => d !== dd && dd.children[a]).map(([, a]) => a)); },
-    transfer: (srcs, dest, copy, mode) => { const dd = node(dest); let c = 0; for (const s of srcs) { const [d, a] = parentOf(s); const n = d.children[a]; if (!n || (!copy && d === dd)) continue; const taken = d !== dd && dd.children[a]; if (taken && mode === 'skip') continue; const nm = taken && mode === 'replace' ? a : uniqueName(new Set(Object.keys(dd.children)), a); const m = copy ? clone(n) : n; m.name = nm; dd.children[nm] = m; if (!copy) delete d.children[a]; c++; } return ok(c); },
+    transferCtl: () => ok(),
+    transfer: (id, srcs, dest, copy, mode) => { const dd = node(dest); let c = 0; for (const s of srcs) { const [d, a] = parentOf(s); const n = d.children[a]; if (!n || (!copy && d === dd)) continue; const taken = d !== dd && dd.children[a]; if (taken && mode === 'skip') continue; const nm = taken && mode === 'replace' ? a : uniqueName(new Set(Object.keys(dd.children)), a); const m = copy ? clone(n) : n; m.name = nm; dd.children[nm] = m; if (!copy) delete d.children[a]; c++; } return ok({count: c, cancelled: false}); },
     readText: p => ok(fakeText(node(p))),
     dirSize: p => { const t = {bytes:0, files:0, dirs:-1}; (function w(n) { if (n.type === 'dir') { t.dirs++; Object.values(n.children).forEach(w); } else { t.files++; t.bytes += n.size; } })(node(p)); return ok(t); },
     watch: () => ok(),
@@ -1882,12 +1895,15 @@ async function transfer(src, names, destPath, copy) {
     if (mode === 'skip' && clashes.length === names.length) return toast(`Skipped — everything is already in <b>${esc(destPath.at(-1))}</b>`, 'x');
   }
   toast(`${copy ? 'Copying' : 'Moving'} ${names.length} item${names.length > 1 ? 's' : ''}…`, copy ? 'copy' : 'refresh');
+  const id = ++_xferId; XFERS.set(id, {id, state: 'run'});
   try {
-    const count = await API.transfer(srcs, dest, copy, mode);
+    const {count, cancelled} = await API.transfer(id, srcs, dest, copy, mode);
     await reload(src, destPath); render();
+    if (cancelled) return toast(`${copy ? 'Copy' : 'Move'} cancelled · <b>${count}</b> of ${names.length} item${names.length > 1 ? 's' : ''} ${copy ? 'copied' : 'moved'}${copy ? '' : ', the rest left where they were'}`, 'x');
     const extra = mode === 'replace' ? ` · replaced ${clashes.length}` : mode === 'skip' ? ` · skipped ${clashes.length}` : '';
     if (count) toast(`${copy ? 'Copied' : 'Moved'} <b>${count}</b> item${count > 1 ? 's' : ''} to <b>${esc(destPath.at(-1))}</b>${extra}`, copy ? 'copy' : 'check');
   } catch (e) { await reload(src, destPath); render(); fail(e); }
+  finally { endXfer(id); }
 }
 
 /* Name clash prompt. Resolves to 'replace' | 'rename' | 'skip', or null when cancelled. */
@@ -1944,15 +1960,53 @@ async function failLocked(err, paths, retry) {
 }
 function copyText(t) { try { navigator.clipboard.writeText(t); } catch (e) {} toast(`Copied <span style="font-family:var(--mono);font-size:11px">${esc(t)}</span>`, 'copy'); }
 
-/* ================= copy / move progress ================= */
-let _progHide;
+/* ================= copy / move progress =================
+   One card per running copy or move, with Pause / Resume and Cancel. A card appears once the
+   backend reports bytes (quick copies finish before then) and goes when its transfer ends.
+   The card is built once and updated in place, so a click isn't lost to a redraw. */
+const XFERS = new Map(); let _xferId = 0;
 function showProgress(pr) {
-  const el = $('#progress'); clearTimeout(_progHide);
-  if (!pr.total || pr.done >= pr.total) { el.classList.remove('show'); return; }
-  const pct = Math.min(100, pr.done / pr.total * 100);
-  el.innerHTML = `<div class="pg-top">${ic(pr.copy ? 'copy' : 'moveR')}<b>${pr.copy ? 'Copying' : 'Moving'}</b><span>${pct.toFixed(0)}%</span></div><div class="pg-bar"><i style="width:${pct}%"></i></div><div class="pg-sub">${esc(pr.name)} · ${fmtSize(pr.done)} of ${fmtSize(pr.total)}</div>`;
-  el.classList.add('show');
-  _progHide = setTimeout(() => el.classList.remove('show'), 4000);
+  const x = XFERS.get(pr.id); if (!x) return;
+  x.pr = pr;
+  if (!x.el && (!pr.total || pr.done >= pr.total)) return;
+  drawXfer(x);
+}
+function drawXfer(x) {
+  const pr = x.pr; if (!pr) return;
+  if (!x.el) {
+    const el = x.el = document.createElement('div'); el.className = 'progress';
+    el.innerHTML = `<div class="pg-top"><span class="pg-ic"></span><b></b><span></span></div><div class="pg-bar"><i></i></div><div class="pg-sub"></div><div class="pg-btns"></div>`;
+    el.addEventListener('click', e => { const b = e.target.closest('button[data-x]'); if (b && !b.disabled) xferCtl(x.id, b.dataset.x); });
+    $('#progress').appendChild(el);
+    requestAnimationFrame(() => el.classList.add('show'));
+  }
+  const el = x.el, pct = pr.total ? Math.min(100, pr.done / pr.total * 100) : 0;
+  const title = x.state === 'cancel' ? 'Cancelling…' : x.state === 'paused' ? 'Paused' : pr.copy ? 'Copying' : 'Moving';
+  el.classList.toggle('paused', x.state === 'paused');
+  el.querySelector('.pg-top b').textContent = title;
+  el.querySelector('.pg-top span:last-child').textContent = `${pct.toFixed(0)}%`;
+  el.querySelector('.pg-bar i').style.width = `${pct}%`;
+  el.querySelector('.pg-sub').textContent = `${pr.name ? pr.name + ' · ' : ''}${fmtSize(pr.done)} of ${fmtSize(pr.total)}`;
+  // Icon and buttons only change with the state.
+  if (x.drawn !== x.state) {
+    x.drawn = x.state;
+    el.querySelector('.pg-ic').innerHTML = ic(x.state === 'paused' ? 'pause' : pr.copy ? 'copy' : 'moveR');
+    const busy = x.state === 'cancel' ? ' disabled' : '';
+    el.querySelector('.pg-btns').innerHTML = (x.state === 'paused'
+      ? `<button data-x="resume" title="Carry on">${ic('play')}Resume</button>`
+      : `<button data-x="pause" title="Hold the ${pr.copy ? 'copy' : 'move'} here"${busy}>${ic('pause')}Pause</button>`)
+      + `<button data-x="cancel" title="Stop: finished items stay, the file in progress is removed"${busy}>${ic('x')}Cancel</button>`;
+  }
+}
+async function xferCtl(id, action) {
+  const x = XFERS.get(id); if (!x || x.state === 'cancel') return;
+  const prev = x.state;
+  x.state = action === 'pause' ? 'paused' : action === 'resume' ? 'run' : 'cancel'; drawXfer(x);
+  try { await API.transferCtl(id, action); } catch (e) { x.state = prev; drawXfer(x); fail(e); }
+}
+function endXfer(id) {
+  const x = XFERS.get(id); XFERS.delete(id);
+  if (x && x.el) { x.el.classList.remove('show'); setTimeout(() => x.el.remove(), 250); }
 }
 
 /* ================= toast ================= */
