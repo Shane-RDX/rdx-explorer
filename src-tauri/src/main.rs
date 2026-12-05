@@ -149,6 +149,7 @@ fn app_version() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }
 mod shell;
+mod compare;
 mod term;
 mod transfers;
 
@@ -454,7 +455,39 @@ async fn transfer(
     r.map_err(|e| e.to_string())?
 }
 
-/// "pause", "resume" or "cancel" a running transfer.
+/// Copies a batch of items for a folder sync (Compare → Update / Mirror) as one transfer.
+#[tauri::command]
+async fn sync_copy(app: AppHandle, state: State<'_, transfers::Transfers>, id: u32, jobs: Vec<transfers::Job>) -> Result<transfers::Outcome, String> {
+    let ctl = state.start(id);
+    let emit: transfers::Emit = Box::new(move |p| {
+        let _ = app.emit("transfer-progress", p);
+    });
+    let r = tauri::async_runtime::spawn_blocking(move || transfers::run_jobs(Some(emit), ctl, id, jobs)).await;
+    state.finish(id);
+    r.map_err(|e| e.to_string())?
+}
+
+/// Compares two folders (see `compare::run`). Cancel it with `transfer_control(id, "cancel")`.
+/// Emits "compare-progress" while scanning.
+#[tauri::command]
+async fn compare_folders(
+    app: AppHandle,
+    state: State<'_, transfers::Transfers>,
+    id: u32,
+    left: String,
+    right: String,
+    content: bool,
+) -> Result<compare::Report, String> {
+    let ctl = state.start(id);
+    let emit: compare::Emit = Box::new(move |p| {
+        let _ = app.emit("compare-progress", p);
+    });
+    let r = tauri::async_runtime::spawn_blocking(move || compare::run(Some(emit), ctl, id, &left, &right, content)).await;
+    state.finish(id);
+    r.map_err(|e| e.to_string())?
+}
+
+/// "pause", "resume" or "cancel" a running transfer (or "cancel" a compare).
 #[tauri::command]
 fn transfer_control(state: State<'_, transfers::Transfers>, id: u32, action: String) -> Result<(), String> {
     state.control(id, &action)
@@ -553,7 +586,7 @@ fn main() {
         .manage(term::Terms::default())
         .invoke_handler(tauri::generate_handler![
             init, drives, list_dir, open_path, reveal, rename_path, make_dir, trash_paths, transfer, transfer_clashes,
-            transfer_control,
+            transfer_control, sync_copy, compare_folders,
             read_text, dir_size, watch_dirs, shell_menu, drag_out, properties, network_drive_dialog, open_terminal, make_file,
             term::term_open, term::term_write, term::term_resize, term::term_close,
             defexp::default_explorer_status, defexp::set_open_folders, defexp::set_win_e,

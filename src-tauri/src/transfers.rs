@@ -1,7 +1,7 @@
 // Copy and move with progress, pause/resume and cancel.
 // No Tauri or Windows calls in here, so the logic can be unit-tested on its own.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
 use std::io::{self, Read, Write};
@@ -58,7 +58,7 @@ impl Control {
     }
 
     /// Called between chunks and files: waits while paused, errors once cancelled.
-    fn check(&self) -> io::Result<()> {
+    pub(crate) fn check(&self) -> io::Result<()> {
         let mut s = self.state.lock().unwrap();
         while *s == Run::Paused {
             s = self.wake.wait(s).unwrap();
@@ -80,7 +80,7 @@ impl std::fmt::Display for Cancelled {
 }
 impl std::error::Error for Cancelled {}
 
-fn is_cancelled(e: &io::Error) -> bool {
+pub(crate) fn is_cancelled(e: &io::Error) -> bool {
     e.get_ref().is_some_and(|x| x.is::<Cancelled>())
 }
 
@@ -403,6 +403,55 @@ pub fn run(emit: Option<Emit>, ctl: Arc<Control>, id: u32, srcs: Vec<String>, de
     Ok(Outcome { count, cancelled: false })
 }
 
+/// One copy for a folder sync: `src` goes into the folder `dest`, keeping its name.
+#[derive(Deserialize, Debug, Clone)]
+pub struct Job {
+    pub src: String,
+    pub dest: String,
+}
+
+/// Copies a batch of items, each into its own destination folder, replacing what's there, as
+/// one transfer (one progress card, one Pause / Cancel). Used by Compare's Update and Mirror.
+/// A file being replaced goes to the Recycle Bin first, so an overwrite can be undone (on
+/// network drives Windows has no Recycle Bin, so there it is simply replaced).
+pub fn run_jobs(emit: Option<Emit>, ctl: Arc<Control>, id: u32, jobs: Vec<Job>) -> Result<Outcome, String> {
+    let mut rep = Reporter { emit, ctl, id, done: 0, total: 0, copy: true, last: Instant::now() };
+    rep.total = jobs.iter().map(|j| size_of(Path::new(&j.src))).sum();
+    let norm = |p: &str| p.replace('/', "\\").trim_end_matches('\\').to_lowercase();
+    let mut count = 0;
+    for j in &jobs {
+        if rep.check().is_err() {
+            return Ok(Outcome { count, cancelled: true });
+        }
+        let src = PathBuf::from(&j.src);
+        let Some(name) = src.file_name().map(|n| n.to_string_lossy().into_owned()) else { continue };
+        let dest = PathBuf::from(&j.dest);
+        let target = dest.join(&name);
+        let (sn, tn) = (norm(&j.src), norm(&target.to_string_lossy()));
+        if sn == tn || tn.starts_with(&format!("{sn}\\")) || sn.starts_with(&format!("{tn}\\")) {
+            return Err(format!("Can't copy “{name}” onto itself or into itself."));
+        }
+        let r = (|| {
+            if !dest.is_dir() {
+                return Err(io::Error::other("the folder to copy into isn't there any more"));
+            }
+            let src_file = !fs::symlink_metadata(&src)?.is_dir();
+            if src_file && fs::symlink_metadata(&target).is_ok_and(|m| m.is_file()) {
+                make_writable(&target);
+                let _ = trash::delete(&target);
+            }
+            copy_replace(&src, &target, &mut rep)
+        })();
+        match r {
+            Ok(()) => count += 1,
+            Err(e) if is_cancelled(&e) => return Ok(Outcome { count, cancelled: true }),
+            Err(e) => return Err(format!("{name}: {e}")),
+        }
+    }
+    rep.tick("", true);
+    Ok(Outcome { count, cancelled: false })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -585,6 +634,25 @@ mod tests {
         ctl.set("cancel").unwrap();
         assert_eq!(t.join().unwrap().unwrap(), Outcome { count: 0, cancelled: true });
         assert!(fs::read_dir(&dst).unwrap().next().is_none());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn jobs_copy_into_their_own_folders_and_replace() {
+        let (root, src, dst) = setup("jobs");
+        let jobs = vec![
+            Job { src: s(&src.join("file.txt")), dest: s(&dst) },                // overwrite a file
+            Job { src: s(&src.join("Folder/sub")), dest: s(&dst.join("Folder")) }, // new folder, nested
+        ];
+        let r = run_jobs(None, Arc::new(Control::default()), 1, jobs).unwrap();
+        assert_eq!(r, done(2));
+        assert_eq!(read(&dst.join("file.txt")), "new");
+        assert_eq!(read(&dst.join("Folder/sub/b.txt")), "new");
+        assert_eq!(read(&dst.join("Folder/keep.txt")), "old");
+        assert_eq!(read(&src.join("file.txt")), "new"); // sources untouched
+        // Copying something into itself is refused.
+        let bad = vec![Job { src: s(&src.join("Folder")), dest: s(&src.join("Folder/sub")) }];
+        assert!(run_jobs(None, Arc::new(Control::default()), 1, bad).is_err());
         fs::remove_dir_all(root).unwrap();
     }
 

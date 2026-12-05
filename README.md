@@ -50,6 +50,7 @@ You can also open `src/index.html` straight in a browser to try the UI in demo m
 | `src/assets/` | RDX logos |
 | `src-tauri/src/main.rs` | File system, drives, network, watcher |
 | `src-tauri/src/transfers.rs` | Copy/move with progress, pause/resume and cancel (unit-tested) |
+| `src-tauri/src/compare.rs` | Folder compare for Compare → Update / Mirror (unit-tested) |
 | `src-tauri/src/shell.rs` | Windows right-click menu and Properties |
 | `src-tauri/src/term.rs` | Built-in terminal (ConPTY) |
 | `src-tauri/src/defexp.rs` | "Replace File Explorer" (Win+E and folder opening) |
@@ -59,6 +60,16 @@ You can also open `src/index.html` straight in a browser to try the UI in demo m
 Customise → About shows the version and a **Check for updates** button. It asks GitHub for the latest release; if there is a newer one, **Download and install** fetches the setup exe and runs it quietly — RDX Explorer closes, updates, and reopens, keeping the Replace File Explorer switches. The app also checks once a day when it starts and shows a small notice if something newer is out (switch off under About).
 
 While the repository is private, GitHub needs a token for this: create a fine-grained personal access token with read-only **Contents** on rdx-explorer and paste it under About → GitHub token. Once the repository is public no token is needed.
+
+## Compare folders
+
+The **Compare** button on the pane strip (or the command palette) compares the folders in the two panes, or two folders selected in one pane, including subfolders. Files match when size and date agree (within 2 s, for FAT drives and NAS boxes); tick **Check contents** to compare equal-size files byte for byte instead.
+
+- **Update** copies what's only on, or newer on, one side to the other. Nothing is deleted and conflicts are left alone.
+- **Mirror** makes the other side match exactly: it also replaces files that are newer there and deletes what the source doesn't have.
+- Tick rows to copy or delete just those.
+
+Every Update, Mirror or delete shows what it will do and asks first. Copies use the normal progress card (Pause / Cancel). Replaced files and deleted items go to the Recycle Bin, except on network drives, which have none: there they are gone for good, and the confirm box says so. Folders that can't be read are left out, so they are never deleted as "missing".
 
 ## Replace File Explorer
 

@@ -343,7 +343,7 @@ body.bg-grid::before{filter:none;inset:0;opacity:1;
 body.ps-outline .surface{background:transparent;backdrop-filter:none}
 body.ps-outline .pane.active{background:color-mix(in srgb,var(--accent) 4%,transparent)}
 /* progress card */
-.progress-stack{position:fixed;right:calc(var(--gap) + 12px);bottom:44px;z-index:69;width:300px;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.progress-stack{position:fixed;right:calc(var(--gap) + 12px);bottom:44px;z-index:85;width:300px;display:flex;flex-direction:column;gap:8px;pointer-events:none}
 .progress{padding:12px 14px;border-radius:var(--radius);background:color-mix(in srgb,var(--panel2) 96%,transparent);border:1px solid var(--line);box-shadow:0 20px 50px -12px rgba(0,0,0,.6);backdrop-filter:blur(20px);opacity:0;transform:translateY(12px);pointer-events:none;transition:all .2s}
 .progress.show{opacity:1;transform:none;pointer-events:auto}
 .pg-top{display:flex;align-items:center;gap:8px}
@@ -361,6 +361,69 @@ body.ps-outline .pane.active{background:color-mix(in srgb,var(--accent) 4%,trans
 .pg-btns button[data-x=cancel]:hover:not(:disabled){border-color:#f87171;color:#f87171}
 .progress.paused .pg-top svg.i,.progress.paused .pg-top span{color:var(--muted)}
 .progress.paused .pg-bar i{background:var(--muted);transition:none}
+/* compare folders */
+.cmp-wrap{z-index:78}
+body:has(.cmp-wrap) .toast{bottom:auto;top:20px;transform:translate(-50%,-20px)}
+body:has(.cmp-wrap) .toast.show{transform:translate(-50%,0)}
+.cmp{width:min(1060px,100%);height:min(740px,92vh);display:flex;flex-direction:column;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 24px 60px rgba(0,0,0,.45);overflow:hidden}
+.cmp input[type=checkbox]{accent-color:var(--accent);margin:0;cursor:pointer}
+.cmp-head{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.cmp-side{flex:1;min-width:0;display:grid;line-height:1.35}
+.cmp-side small{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.cmp-side b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmp-side span{font:11px var(--mono);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmp-ib{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--text);cursor:pointer}
+.cmp-ib:hover:not(:disabled){border-color:var(--accent)}.cmp-ib:disabled{opacity:.4;cursor:default}
+.cmp-ib svg.i{width:15px;height:15px}
+.cmp-opt{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);white-space:nowrap;cursor:pointer}
+.cmp-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px 16px;border-bottom:1px solid var(--line)}
+.cmp-chips:empty{display:none}
+.cmp-chips button{display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--text);font:inherit;font-size:12px;cursor:pointer}
+.cmp-chips button::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--c,var(--muted))}
+.cmp-chips button b{font:600 11px var(--mono);color:var(--muted)}
+.cmp-chips button.on{border-color:var(--c,var(--accent));background:color-mix(in srgb,var(--c,var(--accent)) 15%,transparent)}
+.cmp-same{margin-left:auto;display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted)}.cmp-same svg.i{width:14px;height:14px;color:#34d399}
+.cmp-list{flex:1;overflow:auto;min-height:0}
+.cmp-row{display:grid;grid-template-columns:18px 100px minmax(0,1fr) 150px 150px;align-items:center;gap:10px;padding:5px 16px;font-size:12.5px;border-bottom:1px solid color-mix(in srgb,var(--line) 50%,transparent);cursor:pointer}
+.cmp-row:hover{background:color-mix(in srgb,var(--text) 4%,transparent)}
+.cmp-row.on{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.cmp-row>span:nth-child(n+4){display:grid;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cmp-row small{font-size:11px;color:var(--muted)}
+.cmp-row .nw{color:#34d399}.cmp-row .nw small{color:#34d399;opacity:.8}.cmp-row .none{color:var(--muted)}
+.cmp-hd{position:sticky;top:0;z-index:1;background:var(--panel);font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;cursor:default}
+.cmp-hd:hover{background:var(--panel)}
+.cmp-st{justify-self:start;padding:2px 8px;border-radius:999px;font-size:11px;white-space:nowrap;color:var(--c);background:color-mix(in srgb,var(--c) 15%,transparent)}
+.cmp-name{display:flex;align-items:center;gap:7px;min-width:0}.cmp-name svg.i{flex:none;width:15px;height:15px;color:var(--muted)}
+.cmp-name>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmp-msg{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--muted);text-align:center;padding:20px}
+.cmp-msg b{color:var(--text);font-size:15px}.cmp-msg>svg.i{width:28px;height:28px;color:var(--accent)}
+.cmp-msg button{margin-top:6px;padding:6px 16px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--text);cursor:pointer;font:inherit}
+.cmp-msg button:hover{border-color:#f87171}
+.cmp-spin{width:26px;height:26px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--accent);animation:cmpspin .8s linear infinite}
+@keyframes cmpspin{to{transform:rotate(360deg)}}
+.cmp-at{font:11px var(--mono);max-width:90%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmp-note{display:flex;align-items:center;gap:8px;margin:10px 16px;padding:8px 12px;border-radius:8px;font-size:12px;background:color-mix(in srgb,#fbbf24 12%,transparent)}
+.cmp-note svg.i{flex:none;width:15px;height:15px;color:#fbbf24}
+.cmp-more{padding:10px 16px;font-size:12px;color:var(--muted);text-align:center}
+.cmp-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-top:1px solid var(--line);flex-wrap:wrap}
+.cmp-selbar,.cmp-sync{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px}
+.cmp-hint{color:var(--muted)}
+.cmp-foot button{display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--text);cursor:pointer;font:inherit;font-size:12px}
+.cmp-foot button:hover:not(:disabled){border-color:var(--accent)}.cmp-foot button:disabled{opacity:.4;cursor:default}
+.cmp-foot button svg.i{width:14px;height:14px}
+.cmp-foot button.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.cmp-foot button.dang:hover:not(:disabled){border-color:#f87171;color:#f87171}
+.cmp-foot .cmp-link{border-color:transparent;color:var(--muted)}
+.cmp-foot .seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-right:4px}
+.cmp-foot .seg button{border:0;border-radius:0}.cmp-foot .seg button.on{background:color-mix(in srgb,var(--accent) 22%,transparent)}
+.clash ul.cmp-plan{list-style:none;margin:6px 0 4px;padding:0;display:grid;gap:9px;border:0;max-height:none;overflow:visible}
+.clash .cmp-plan li{display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.45;padding:0}
+.clash .cmp-plan li span{white-space:normal;overflow:visible}
+.cmp-plan svg.i{flex:none;width:16px;height:16px;margin-top:2px;color:var(--accent)}
+.cmp-plan li.warn svg.i,.cmp-plan li.trash svg.i{color:#f87171}
+.cmp-ask .cmp-btns{display:flex;gap:8px}
+.cmp-ask .clash-foot button.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.cmp-ask .clash-foot button.danger{background:#dc2626;border-color:#dc2626;color:#fff}
 /* media previews */
 .pv-pdf{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
 .pv-hero:has(.pv-pdf){aspect-ratio:3/4}
@@ -518,7 +581,7 @@ input[type=range]{width:140px;accent-color:var(--accent)}
 .ctx .tags button:hover{transform:scale(1.2)}
 .ctx .tags .none{box-shadow:inset 0 0 0 1.5px var(--muted);background:transparent}
 
-.toast{position:fixed;left:50%;bottom:44px;z-index:70;transform:translate(-50%,20px);opacity:0;pointer-events:none;transition:all .25s cubic-bezier(.2,.8,.2,1);
+.toast{position:fixed;left:50%;bottom:44px;z-index:90;transform:translate(-50%,20px);opacity:0;pointer-events:none;transition:all .25s cubic-bezier(.2,.8,.2,1);
   display:flex;align-items:center;gap:10px;padding:9px 10px 9px 14px;border-radius:var(--radius);background:color-mix(in srgb,var(--panel2) 96%,transparent);border:1px solid var(--line);box-shadow:0 20px 50px -12px rgba(0,0,0,.6);backdrop-filter:blur(20px)}
 .toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 .toast svg.i{color:var(--accent)}
@@ -582,7 +645,7 @@ const I = {
   max:'M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7', min:'M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7',
   rotate:'M21 12a9 9 0 1 1-2.6-6.4M21 3v6h-6', equal:'M3 4.5h18v15H3zM9 4.5v15M15 4.5v15M5.5 12h1M17.5 12h1', zoom:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-3.8-3.8M8 11h6M11 8v6',
   undo:'M3 7v6h6M3 13a9 9 0 1 0 3-7.7L3 8', moveR:'M4 12h15M13 6l6 6-6 6',
-  pause:'M9 5v14M15 5v14', play:'M7 4.5v15l12-7.5z',
+  pause:'M9 5v14M15 5v14', play:'M7 4.5v15l12-7.5z', compare:'M3 5h7v14H3zM14 5h7v14h-7zM10 9.5h4M10 14.5h4',
   scissors:'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12',
   clip:'M8 4h8v3H8zM8 5.5H6.5A1.5 1.5 0 0 0 5 7v12.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V7a1.5 1.5 0 0 0-1.5-1.5H16',
   paste:'M8 4h8v3H8zM8 5.5H6.5A1.5 1.5 0 0 0 5 7v12.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V7a1.5 1.5 0 0 0-1.5-1.5H16M12 11v6M9 14l3 3 3-3',
@@ -701,6 +764,8 @@ const API = TAURI ? (() => {
     trash: paths => inv('trash_paths', {paths}),
     transfer: (id, srcs, dest, copy, mode) => inv('transfer', {id, srcs, dest, copy, mode}),
     transferCtl: (id, action) => inv('transfer_control', {id, action}),
+    compare: (id, left, right, content) => inv('compare_folders', {id, left, right, content}),
+    syncCopy: (id, jobs) => inv('sync_copy', {id, jobs}),
     clashes: (srcs, dest) => inv('transfer_clashes', {srcs, dest}),
     readText: path => inv('read_text', {path}),
     dirSize: path => inv('dir_size', {path}),
@@ -748,6 +813,24 @@ const API = TAURI ? (() => {
     trash: paths => { paths.forEach(p => { const [d, a] = parentOf(p); delete d.children[a]; }); return ok(); },
     clashes: (srcs, dest) => { const dd = node(dest); return ok(srcs.map(s => parentOf(s)).filter(([d, a]) => d !== dd && dd.children[a]).map(([, a]) => a)); },
     transferCtl: () => ok(),
+    compare: (id, l, r) => {
+      const A = node(l), B = node(r); if (!A || !B) return Promise.reject('Folder not found');
+      const rep = {diffs: [], same: 0, same_bytes: 0, cancelled: false, errors: []};
+      const side = n => { let size = 0, files = 0; (function w(x) { if (x.type === 'dir') Object.values(x.children).forEach(w); else { size += x.size; files++; } })(n); return {dir: n.type === 'dir', size, mtime: n.mtime, files: n.type === 'dir' ? files : 0}; };
+      (function walk(a, b, rel) {
+        [...new Set([...Object.keys(a.children), ...Object.keys(b.children)])].sort().forEach(k => {
+          const x = a.children[k], y = b.children[k], here = rel ? rel + '\\' + k : k;
+          if (x && !y) rep.diffs.push({rel: here, state: 'left', left: side(x), right: null});
+          else if (!x) rep.diffs.push({rel: here, state: 'right', left: null, right: side(y)});
+          else if (x.type === 'dir' && y.type === 'dir') walk(x, y, here);
+          else if (x.type !== y.type) rep.diffs.push({rel: here, state: 'kind', left: side(x), right: side(y)});
+          else if (x.size === y.size && Math.abs(x.mtime - y.mtime) <= 2000) { rep.same++; rep.same_bytes += x.size; }
+          else rep.diffs.push({rel: here, state: Math.abs(x.mtime - y.mtime) <= 2000 ? 'differ' : x.mtime > y.mtime ? 'leftNewer' : 'rightNewer', left: side(x), right: side(y)});
+        });
+      })(A, B, '');
+      return ok(rep);
+    },
+    syncCopy: (id, jobs) => { let c = 0; for (const j of jobs) { const [d, a] = parentOf(j.src), n = d && d.children[a], dd = node(j.dest); if (n && dd) { dd.children[a] = clone(n); c++; } } return ok({count: c, cancelled: false}); },
     transfer: (id, srcs, dest, copy, mode) => { const dd = node(dest); let c = 0; for (const s of srcs) { const [d, a] = parentOf(s); const n = d.children[a]; if (!n || (!copy && d === dd)) continue; const taken = d !== dd && dd.children[a]; if (taken && mode === 'skip') continue; const nm = taken && mode === 'replace' ? a : uniqueName(new Set(Object.keys(dd.children)), a); const m = copy ? clone(n) : n; m.name = nm; dd.children[nm] = m; if (!copy) delete d.children[a]; c++; } return ok({count: c, cancelled: false}); },
     readText: p => ok(fakeText(node(p))),
     dirSize: p => { const t = {bytes:0, files:0, dirs:-1}; (function w(n) { if (n.type === 'dir') { t.dirs++; Object.values(n.children).forEach(w); } else { t.files++; t.bytes += n.size; } })(node(p)); return ok(t); },
@@ -1354,7 +1437,7 @@ function railHTML(horizontal = false) {
     ${b('moveto', 'moveR', multi ? `Move selection to pane ${on}` : 'Move to other pane', multi ? '→' + on : '')}
     <i></i>${b('cut', 'scissors', 'Cut (Ctrl X)')}${b('clip', 'clip', 'Copy (Ctrl C)')}${b('paste', 'paste', CLIP ? `Paste ${CLIP.names.length} item(s) here (Ctrl V)` : 'Paste (Ctrl V)', CLIP ? CLIP.names.length : '')}
     <i></i>${b('newfolder', 'folderPlus', 'New folder (Ctrl Shift N)')}${b('newfile', 'filePlus', 'New text file')}${b('rename', 'edit', 'Rename (F2)')}${b('delete', 'trash', 'Move to Recycle Bin (Del)')}
-    <i></i>${b('swap', 'swap', 'Swap these two panes')}${b('mirror', 'mirror', 'Show this folder in the other pane')}
+    <i></i>${b('swap', 'swap', 'Swap these two panes')}${b('mirror', 'mirror', 'Show this folder in the other pane')}${b('compare', 'compare', 'Compare folders: the two panes, or two selected folders')}
     <i></i>${b('props', 'info', 'Properties (Alt Enter)')}${b('term', 'term', 'Terminal panel (Ctrl `)')}${b('refresh', 'refresh', 'Refresh (F5)')}
   </div>`;
 }
@@ -1390,6 +1473,7 @@ function railAction(r) {
     case 'delete': return deleteSel(pid);
     case 'swap': { if (needOther()) return; const a = S.panes[pid], b = S.panes[o]; [a.tabs[a.at], b.tabs[b.at]] = [b.tabs[b.at], a.tabs[a.at]]; return render(); }
     case 'mirror': if (needOther()) return; go(ot, tab.path); return render();
+    case 'compare': return compareFromUI();
     case 'props': return API.properties(selPaths(tab)[0]).catch(fail);
     case 'term': S.settings.terminal = !S.settings.terminal; return render();
     case 'refresh': refresh(); return toast('Refreshed', 'refresh');
@@ -1701,6 +1785,7 @@ function commands() {
   c.push({g:'Scale', l:'Reset pane zoom', i:'zoom', k:'Ctrl 0', run:() => setPaneZoom(S.active, 1)});
   [80, 90, 100, 110, 125, 150].forEach(v => c.push({g:'Scale', l:`Interface scale ${v}%`, i:'zoom', run:() => { S.settings.uiScale = v; render(); }}));
   Object.keys(DENSITY).forEach(d => c.push({g:'Scale', l:`Density: ${d}`, i:'list', run:() => { S.settings.density = d; Object.assign(S.settings, DENSITY[d]); render(); }}));
+  c.push({g:'Pane', l:'Compare folders (the two panes, or two selected folders)', i:'compare', run:compareFromUI});
   c.push({g:'Pane', l:'New tab', i:'plus', k:'Ctrl T', run:() => addTab(S.active)});
   c.push({g:'Pane', l:'New folder', i:'folderPlus', k:'Ctrl Shift N', run:() => newFolder(S.active)});
   [['details','list'],['grid','grid'],['columns','columns']].forEach(([v, i], n) => c.push({g:'View', l:`View as ${v}`, i, k:`Ctrl ${n + 1}`, run:() => { tab.view = v; render(); }}));
@@ -1762,6 +1847,7 @@ function itemCtx(e, pid, colPath, name) {
   CTX = {pid, colPath, name};
   showCtx(e.clientX, e.clientY,
     cxb('open', 'open', 'Open', 'Enter') + (n.type === 'dir' ? cxb('newtab', 'plus', 'Open in new tab') + cxb('otherpane', 'splitR', 'Open in other pane') : '') +
+    (twoDirsSelected(pid, colPath, name) ? cxb('compare2', 'compare', 'Compare these two folders') : '') +
     `<hr>` + cxb('cut', 'scissors', 'Cut', 'Ctrl X') + cxb('clip', 'clip', 'Copy', 'Ctrl C') + (n.type === 'dir' && CLIP ? cxb('pastein', 'paste', 'Paste into folder') : '') +
     `<hr><div class="tags">${TAGS.map(c => `<button data-cx="tag" data-c="${c}" style="background:${c}${S.tags[key] === c ? ';box-shadow:0 0 0 2px var(--panel),0 0 0 3.5px ' + c : ''}" title="Tag"></button>`).join('')}<button class="none" data-cx="tag" data-c="" title="Remove tag"></button></div>` +
     (n.type === 'dir' ? `<hr>${pinMenu('pin')}` : '') + `<hr>` +
@@ -1773,7 +1859,7 @@ function blankCtx(e, pid) {
   showCtx(e.clientX, e.clientY, (CLIP ? cxb('pastehere', 'paste', `Paste ${CLIP.names.length} item${CLIP.names.length > 1 ? 's' : ''}`, 'Ctrl V') + '<hr>' : '') +
     cxb('newfolder', 'folderPlus', 'New folder', 'Ctrl Shift N') + cxb('newfile', 'filePlus', 'New text file') + `<hr>` +
     pinMenu('pin') + cxb('newtabhere', 'plus', 'Open in new tab') + cxb('term', 'term', 'Open terminal here') + cxb('copypath', 'copy', 'Copy path') + cxb('props', 'info', 'Properties') +
-    `<hr>` + cxb('splitr', 'splitR', 'Split right') + cxb('splitd', 'splitD', 'Split down') + cxb('refresh', 'refresh', 'Refresh', 'F5') + (TAURI ? cxb('native', 'layout', 'More Windows options') : ''));
+    `<hr>` + (leafIds(S.layout).length > 1 ? cxb('comparepanes', 'compare', 'Compare with the other pane') : '') + cxb('splitr', 'splitR', 'Split right') + cxb('splitd', 'splitD', 'Split down') + cxb('refresh', 'refresh', 'Refresh', 'F5') + (TAURI ? cxb('native', 'layout', 'More Windows options') : ''));
 }
 function sideCtx(e, el) {
   const p = el.dataset.nav.split('/'), [gid, idx] = (el.dataset.fav || '').split('|');
@@ -1817,6 +1903,8 @@ ctx.addEventListener('click', e => {
     case 'cut': sel(); clipSet('cut'); break;
     case 'clip': sel(); clipSet('copy'); break;
     case 'pastehere': pasteInto(pid); break;
+    case 'compare2': compareFromUI(); break;
+    case 'comparepanes': comparePanes(); break;
     case 'qshell': case 'qshelladmin': API.terminal(pathStr(colPath), CTX.sh, b.dataset.cx === 'qshelladmin').catch(err => toast(String(err), 'x')); break;
     case 'sortby': tab.sort = {k: b.dataset.k, d: tab.sort.d}; render(); break;
     case 'sortdir': tab.sort = {k: tab.sort.k, d: +b.dataset.d}; render(); break;
@@ -2007,6 +2095,231 @@ async function xferCtl(id, action) {
 function endXfer(id) {
   const x = XFERS.get(id); XFERS.delete(id);
   if (x && x.el) { x.el.classList.remove('show'); setTimeout(() => x.el.remove(), 250); }
+}
+
+/* ================= compare folders =================
+   Lists what differs between two folders (subfolders included), then syncs them:
+   Update copies what's new or newer one way and deletes nothing; Mirror makes the target match
+   exactly (also replacing newer files there and deleting what the source doesn't have). Ticked
+   rows can be copied or deleted on their own. Copies run as one transfer with the usual progress
+   card (Pause / Cancel); replaced files and deletes go to the Recycle Bin where Windows has one. */
+const CMP_STATES = {
+  left: {l: 'Left only', c: '#60a5fa'}, right: {l: 'Right only', c: '#c084fc'},
+  leftNewer: {l: 'Left newer', c: '#34d399'}, rightNewer: {l: 'Right newer', c: '#2dd4bf'},
+  differ: {l: 'Different', c: '#fbbf24'}, kind: {l: 'File / folder', c: '#f87171'},
+};
+const CMP_SIDE = {left: 'Left', right: 'Right'};
+let CMP = null;
+const onNetwork = p => isServer(p[0]) || !!(DRIVES[p[0]] && DRIVES[p[0]].network);
+const cmpName = p => p.length === 1 ? rootLabel(p[0]) : p.at(-1);
+const cmpRel = d => d.rel.split(/[\\/]/);
+const cmpPath = (side, d) => pathStr([...CMP[side], ...cmpRel(d)]);
+const plural = (n, w) => `${n.toLocaleString()} ${w}${n === 1 ? '' : 's'}`;
+function twoDirsSelected(pid, colPath, name) {
+  const tab = cur(S.panes[pid]);
+  return keyOf(colPath) === keyOf(tab.path) && tab.sel.length === 2 && tab.sel.includes(name) && tab.sel.every(n => isDir([...tab.path, n]));
+}
+function compareFromUI() {
+  const tab = activeTab();
+  if (tab.sel.length === 2 && tab.sel.every(n => isDir([...tab.path, n]))) return openCompare([...tab.path, tab.sel[0]], [...tab.path, tab.sel[1]]);
+  comparePanes();
+}
+function comparePanes() {
+  const a = S.active, o = otherPane();
+  if (o === a) return toast('Open a second pane (Ctrl \\), or select two folders, to compare', 'splitR');
+  const ids = leafIds(S.layout), [l, r] = ids.indexOf(a) < ids.indexOf(o) ? [a, o] : [o, a];
+  openCompare([...cur(S.panes[l]).path], [...cur(S.panes[r]).path]);
+}
+function openCompare(left, right) {
+  closeCompare();
+  const el = document.createElement('div'); el.className = 'clash-wrap cmp-wrap';
+  el.innerHTML = `<div class="cmp" role="dialog" aria-modal="true" aria-label="Compare folders">
+    <div class="cmp-head">
+      <div class="cmp-side" data-s="left"></div>
+      <button class="cmp-ib" data-c="swap" title="Swap left and right">${ic('swap')}</button>
+      <div class="cmp-side" data-s="right"></div>
+      <label class="cmp-opt" title="Also read files of the same size byte for byte. Slower, but it catches edits that kept the date and ignores files that only had their date changed"><input type="checkbox" data-c="content"> Check contents</label>
+      <button class="cmp-ib" data-c="rescan" title="Compare again">${ic('refresh')}</button>
+      <button class="cmp-ib" data-c="close" title="Close (Esc)">${ic('x')}</button>
+    </div>
+    <div class="cmp-chips"></div><div class="cmp-list"></div><div class="cmp-foot"></div></div>`;
+  const C = CMP = {el, left, right, content: false, filter: 'all', rep: null, err: '', busy: null, checked: new Set(), dir: 'lr', confirming: false};
+  C.key = e => { e.stopPropagation(); if (CMP !== C || C.confirming) return; if (e.key === 'Escape') { e.preventDefault(); closeCompare(); } };
+  addEventListener('keydown', C.key, true);
+  el.addEventListener('click', cmpClick); el.addEventListener('change', cmpChange);
+  document.body.appendChild(el);
+  runCompare();
+}
+function closeCompare() {
+  const C = CMP; if (!C) return; CMP = null;
+  if (C.busy && C.busy.kind === 'scan') API.transferCtl(C.busy.id, 'cancel').catch(() => {});
+  removeEventListener('keydown', C.key, true); C.el.remove();
+}
+async function runCompare() {
+  const C = CMP; if (!C) return;
+  const id = ++_xferId; C.busy = {kind: 'scan', id, scanned: 0, at: ''}; C.rep = null; C.err = ''; C.checked.clear(); drawCompare();
+  try { const rep = await API.compare(id, pathStr(C.left), pathStr(C.right), C.content); if (CMP === C) C.rep = rep; }
+  catch (e) { if (CMP === C) C.err = String(e); }
+  finally { if (CMP === C) { C.busy = null; drawCompare(); } }
+}
+API.on('compare-progress', p => {
+  const C = CMP; if (!C || !C.busy || C.busy.id !== p.id) return;
+  C.busy.scanned = p.scanned; C.busy.at = p.at;
+  const at = C.el.querySelector('.cmp-at'); if (at) at.textContent = `${p.scanned.toLocaleString()} items checked · ${p.at}`;
+});
+function cmpRows() { const C = CMP; return (C.rep ? C.rep.diffs : []).map((d, i) => [d, i]).filter(([d]) => C.filter === 'all' || d.state === C.filter); }
+function drawCompare() {
+  const C = CMP; if (!C) return;
+  const el = C.el, rep = C.rep, busy = !!C.busy;
+  for (const k of ['left', 'right']) {
+    const p = C[k];
+    el.querySelector(`[data-s=${k}]`).innerHTML = `<small>${CMP_SIDE[k]}${onNetwork(p) ? ' · network drive' : ''}</small><b>${esc(cmpName(p))}</b><span title="${esc(pathStr(p))}">${esc(pathStr(p))}</span>`;
+  }
+  el.querySelectorAll('.cmp-head [data-c=swap], .cmp-head [data-c=rescan], .cmp-head input').forEach(b => b.disabled = busy);
+  const n = {}; (rep ? rep.diffs : []).forEach(d => n[d.state] = (n[d.state] || 0) + 1);
+  if (C.filter !== 'all' && !n[C.filter]) C.filter = 'all';
+  const chip = (f, label, count, c) => `<button data-c="chip" data-f="${f}" class="${C.filter === f ? 'on' : ''}"${c ? ` style="--c:${c}"` : ''}>${label}<b>${count.toLocaleString()}</b></button>`;
+  el.querySelector('.cmp-chips').innerHTML = rep && rep.diffs.length ? chip('all', 'All differences', rep.diffs.length)
+    + Object.entries(CMP_STATES).filter(([k]) => n[k]).map(([k, st]) => chip(k, st.l, n[k], st.c)).join('')
+    + `<span class="cmp-same">${ic('check')}${plural(rep.same, 'file')} the same (${fmtSize(rep.same_bytes)})</span>` : '';
+  el.querySelector('.cmp-list').innerHTML = cmpListHTML();
+  drawCmpFoot();
+}
+function cmpListHTML() {
+  const C = CMP, rep = C.rep;
+  if (C.busy && C.busy.kind === 'scan') return `<div class="cmp-msg"><div class="cmp-spin"></div><b>Comparing…</b><span class="cmp-at">${C.busy.scanned ? `${C.busy.scanned.toLocaleString()} items checked · ${esc(C.busy.at)}` : 'Reading both folders'}</span><button data-c="stop">Stop</button></div>`;
+  if (C.err) return `<div class="cmp-msg">${ic('x')}<b>Couldn't compare</b><span>${esc(C.err)}</span></div>`;
+  if (!rep) return '';
+  const notes = (rep.cancelled ? `<div class="cmp-note">${ic('info')}Stopped before the end, so this list is incomplete. Update and Mirror are off until you compare again.</div>` : '')
+    + (rep.errors.length ? `<div class="cmp-note" title="${esc(rep.errors.join('\n'))}">${ic('lock')}${plural(rep.errors.length, 'folder')} couldn't be read and ${rep.errors.length === 1 ? 'is' : 'are'} left out (hover for details). Nothing in ${rep.errors.length === 1 ? 'it' : 'them'} will be copied or deleted.</div>` : '');
+  if (!rep.diffs.length) return notes + `<div class="cmp-msg">${ic('check')}<b>${rep.cancelled ? 'No differences found so far' : 'These folders match'}</b><span>${plural(rep.same, 'file')}, ${fmtSize(rep.same_bytes)} · ${C.content ? 'contents checked' : 'checked by size and date'}</span></div>`;
+  const rows = cmpRows(), shown = rows.slice(0, 3000), allOn = rows.length > 0 && rows.every(([, i]) => C.checked.has(i));
+  return notes + `<div class="cmp-row cmp-hd"><input type="checkbox" data-c="all" title="Tick everything shown"${allOn ? ' checked' : ''}><span>Status</span><span>Item</span><span>Left</span><span>Right</span></div>`
+    + shown.map(([d, i]) => cmpRowHTML(d, i)).join('')
+    + (rows.length > shown.length ? `<div class="cmp-more">Showing 3,000 of ${rows.length.toLocaleString()}. Update and Mirror still cover all of them.</div>` : '');
+}
+function cmpRowHTML(d, i) {
+  const st = CMP_STATES[d.state], parts = cmpRel(d), nm = parts.pop(), on = CMP.checked.has(i);
+  const cell = (s, newer) => s ? `<span class="${newer ? 'nw' : ''}"${s.dir ? '' : ` title="${esc(new Date(s.mtime).toLocaleString())}"`}>${s.dir ? `${plural(s.files, 'file')} · ` : ''}${fmtSize(s.size)}<small>${s.dir ? 'folder' : fmtDate(s.mtime)}</small></span>` : '<span class="none">—</span>';
+  return `<label class="cmp-row${on ? ' on' : ''}"><input type="checkbox" data-c="row" data-i="${i}"${on ? ' checked' : ''}><span class="cmp-st" style="--c:${st.c}">${st.l}</span>`
+    + `<span class="cmp-name" title="${esc(d.rel)}">${ic((d.left || d.right).dir ? 'folder' : 'doc')}<span>${parts.length ? `<small>${esc(parts.join('\\'))}\\</small>` : ''}${esc(nm)}</span></span>`
+    + cell(d.left, d.state === 'leftNewer') + cell(d.right, d.state === 'rightNewer') + `</label>`;
+}
+function drawCmpFoot() {
+  const C = CMP; if (!C) return;
+  const rep = C.rep, busy = !!C.busy, sel = [...C.checked].map(i => rep && rep.diffs[i]).filter(Boolean);
+  const has = k => sel.some(d => d[k]), dis = off => off ? ' disabled' : '';
+  const syncOff = busy || !rep || rep.cancelled || !rep.diffs.length;
+  const [a, b] = C.dir === 'lr' ? ['Left', 'Right'] : ['Right', 'Left'];
+  C.el.querySelector('.cmp-foot').innerHTML = `<div class="cmp-selbar">${sel.length ? `<span><b>${sel.length.toLocaleString()}</b> ticked</span>
+      <button data-c="copy-lr"${dis(busy || !has('left'))} title="Copy the ticked items from Left to Right, replacing what's there">Copy → Right</button>
+      <button data-c="copy-rl"${dis(busy || !has('right'))} title="Copy the ticked items from Right to Left, replacing what's there">Copy → Left</button>
+      <button data-c="del-left" class="dang"${dis(busy || !has('left'))}>Delete from Left</button>
+      <button data-c="del-right" class="dang"${dis(busy || !has('right'))}>Delete from Right</button>
+      <button data-c="none" class="cmp-link"${dis(busy)}>Clear</button>` : `<span class="cmp-hint">Tick items to copy or delete just those</span>`}</div>
+    <div class="cmp-sync"><div class="seg"><button data-c="dir" data-d="lr" class="${C.dir === 'lr' ? 'on' : ''}"${dis(busy)}>Left → Right</button><button data-c="dir" data-d="rl" class="${C.dir === 'rl' ? 'on' : ''}"${dis(busy)}>Right → Left</button></div>
+      <button data-c="update"${dis(syncOff)} title="Copy what's only in ${a}, or newer in ${a}, to ${b}. Nothing is deleted and conflicts are left alone">${ic('copy')}Update ${b}</button>
+      <button data-c="mirror" class="pri"${dis(syncOff)} title="Make ${b} exactly match ${a}: copies, replaces and deletes as needed">${ic('mirror')}Mirror to ${b}</button></div>`;
+}
+function cmpClick(e) {
+  const C = CMP; if (!C) return;
+  const b = e.target.closest('[data-c]'); if (!b || b.disabled) return;
+  switch (b.dataset.c) {
+    case 'close': return closeCompare();
+    case 'swap': [C.left, C.right] = [C.right, C.left]; return runCompare();
+    case 'rescan': return runCompare();
+    case 'stop': if (C.busy && C.busy.kind === 'scan') API.transferCtl(C.busy.id, 'cancel').catch(fail); return;
+    case 'chip': C.filter = b.dataset.f; return drawCompare();
+    case 'dir': C.dir = b.dataset.d; return drawCmpFoot();
+    case 'none': C.checked.clear(); return drawCompare();
+    case 'update': case 'mirror': return cmpSync(b.dataset.c);
+    case 'copy-lr': case 'copy-rl': return cmpCopyTicked(b.dataset.c === 'copy-lr' ? 'left' : 'right');
+    case 'del-left': case 'del-right': return cmpDeleteTicked(b.dataset.c.slice(4));
+  }
+}
+function cmpChange(e) {
+  const C = CMP, t = e.target; if (!C) return;
+  if (t.dataset.c === 'content') { C.content = t.checked; runCompare(); }
+  else if (t.dataset.c === 'row') { const i = +t.dataset.i; t.checked ? C.checked.add(i) : C.checked.delete(i); t.closest('.cmp-row').classList.toggle('on', t.checked); drawCmpFoot(); }
+  else if (t.dataset.c === 'all') { cmpRows().forEach(([, i]) => t.checked ? C.checked.add(i) : C.checked.delete(i)); drawCompare(); }
+}
+/* What Update or Mirror would do, copying from `src` ('left' | 'right') to the other side. */
+function cmpPlan(kind, src) {
+  const dst = src === 'left' ? 'right' : 'left', copy = [], del = [], keep = [], conflicts = [];
+  for (const d of CMP.rep.diffs) {
+    if (d.state === src || d.state === src + 'Newer') copy.push(d);
+    else if (d.state === dst) (kind === 'mirror' ? del : keep).push(d);
+    else (kind === 'mirror' ? copy : conflicts).push(d); // newer on the other side, different, file vs folder
+  }
+  return {src, dst, copy, del, keep, conflicts, olderOverNewer: kind === 'mirror' ? copy.filter(d => d.state === dst + 'Newer').length : 0};
+}
+const sizeOf = (list, side) => list.reduce((t, d) => t + (d[side] ? d[side].size : 0), 0);
+async function cmpSync(kind) {
+  const C = CMP, src = C.dir === 'lr' ? 'left' : 'right', plan = cmpPlan(kind, src), {dst} = plan;
+  const A = CMP_SIDE[src], B = CMP_SIDE[dst], net = onNetwork(C[dst]), verb = kind === 'mirror' ? 'Mirror' : 'Update';
+  if (!plan.copy.length && !plan.del.length) return toast(kind === 'mirror' ? `${B} already matches ${A}` : `Nothing to update: ${B} has everything new or newer from ${A}${plan.conflicts.length ? ` (${plural(plan.conflicts.length, 'conflict')} left alone)` : ''}`, 'check');
+  const lines = [];
+  if (plan.copy.length) lines.push(['copy', `Copy <b>${plural(plan.copy.length, 'item')}</b> (${fmtSize(sizeOf(plan.copy, src))}) from ${A} to ${B}`]);
+  if (plan.olderOverNewer) lines.push(['warn', `<b>${plural(plan.olderOverNewer, 'file')}</b> ${plan.olderOverNewer === 1 ? 'is' : 'are'} newer in ${B} and will be replaced with the older copy from ${A}`]);
+  if (plan.del.length) lines.push(['trash', `Delete <b>${plural(plan.del.length, 'item')}</b> (${fmtSize(sizeOf(plan.del, dst))}) from ${B} that ${A} doesn't have, ${net ? '<b>permanently</b>: network drives have no Recycle Bin' : 'to the Recycle Bin'}`]);
+  const replaced = plan.copy.filter(d => d[dst]).length;
+  if (replaced) lines.push(['info', `${plural(replaced, 'item')} in ${B} will be replaced${net ? ' (network drive: the old versions can\'t be recovered)' : '; old versions of replaced files go to the Recycle Bin'}`]);
+  if (plan.keep.length) lines.push(['info', `Keeps ${plural(plan.keep.length, 'item')} that only ${B} has`]);
+  if (plan.conflicts.length) lines.push(['warn', `Leaves ${plural(plan.conflicts.length, 'conflict')} alone (newer in ${B}, or different with the same date). Tick them in the list to copy one way.`]);
+  const risky = plan.del.length > 0 || plan.olderOverNewer > 0 || (net && replaced > 0);
+  if (!await cmpConfirm(`${verb} ${B} from ${A}?`, lines, kind === 'mirror' ? `Mirror to ${B}` : `Update ${B}`, risky)) return;
+  cmpApply(verb, src, plan.copy, plan.del.map(d => cmpPath(dst, d)));
+}
+async function cmpCopyTicked(src) {
+  const C = CMP, dst = src === 'left' ? 'right' : 'left', A = CMP_SIDE[src], B = CMP_SIDE[dst], net = onNetwork(C[dst]);
+  const items = [...C.checked].map(i => C.rep.diffs[i]).filter(d => d && d[src]), replaced = items.filter(d => d[dst]);
+  if (replaced.length) {
+    const newer = replaced.filter(d => d.state === dst + 'Newer').length, lines = [['copy', `Copy <b>${plural(items.length, 'item')}</b> (${fmtSize(sizeOf(items, src))}) from ${A} to ${B}`]];
+    lines.push([newer || net ? 'warn' : 'info', `Replaces ${plural(replaced.length, 'item')} in ${B}${newer ? `, ${newer} of them newer there` : ''}${net ? ' (network drive: the old versions can\'t be recovered)' : '; old versions of replaced files go to the Recycle Bin'}`]);
+    if (!await cmpConfirm(`Copy to ${B}?`, lines, `Copy to ${B}`, newer > 0 || net)) return;
+  }
+  cmpApply('Copy', src, items, []);
+}
+async function cmpDeleteTicked(side) {
+  const C = CMP, items = [...C.checked].map(i => C.rep.diffs[i]).filter(d => d && d[side]), net = onNetwork(C[side]), S_ = CMP_SIDE[side];
+  const other = items.filter(d => !d[side === 'left' ? 'right' : 'left']).length;
+  const lines = [['trash', `Delete <b>${plural(items.length, 'item')}</b> (${fmtSize(sizeOf(items, side))}) from ${S_}, ${net ? '<b>permanently</b>: network drives have no Recycle Bin' : 'to the Recycle Bin'}`]];
+  if (other) lines.push(['warn', `${plural(other, 'item')} ${other === 1 ? 'is' : 'are'} only in ${S_}, so ${other === 1 ? 'it' : 'they'} won't exist anywhere else afterwards`]);
+  if (!await cmpConfirm(`Delete from ${S_}?`, lines, `Delete from ${S_}`, true)) return;
+  cmpApply('Delete', null, [], items.map(d => cmpPath(side, d)));
+}
+/* Runs the copies (one transfer: progress card with Pause / Cancel), then the deletes, then
+   compares again. Deletes are skipped if the copies didn't all finish. */
+async function cmpApply(label, src, copies, delPaths) {
+  const C = CMP; if (!C) return;
+  const dst = src === 'left' ? 'right' : 'left';
+  const jobs = copies.map(d => ({src: cmpPath(src, d), dest: pathStr([...C[dst], ...cmpRel(d).slice(0, -1)])}));
+  C.busy = {kind: 'sync'}; drawCmpFoot();
+  let ok = true, copied = 0;
+  if (jobs.length) {
+    const id = ++_xferId; XFERS.set(id, {id, state: 'run'});
+    try { const r = await API.syncCopy(id, jobs); copied = r.count; if (r.cancelled) { ok = false; toast(`${label} cancelled · ${copied} of ${plural(jobs.length, 'item')} copied${delPaths.length ? ', nothing deleted' : ''}`, 'x'); } }
+    catch (e) { ok = false; fail(e); }
+    finally { endXfer(id); }
+  }
+  let deleted = 0;
+  if (ok && delPaths.length) { try { await API.trash(delPaths); deleted = delPaths.length; } catch (e) { ok = false; failLocked(e, delPaths, () => API.trash(delPaths).then(() => { toast(`Deleted <b>${delPaths.length}</b>`, 'trash'); refresh(); if (CMP) runCompare(); }).catch(fail)); } }
+  if (ok) toast(`${label} done${copied ? ` · copied <b>${copied}</b>` : ''}${deleted ? ` · deleted <b>${deleted}</b>` : ''}`, 'check');
+  refresh();
+  if (CMP === C) { C.busy = null; runCompare(); }
+}
+function cmpConfirm(title, lines, okLabel, danger) {
+  return new Promise(resolve => {
+    const el = document.createElement('div'); el.className = 'clash-wrap';
+    el.innerHTML = `<div class="clash cmp-ask" role="dialog" aria-modal="true" aria-label="${esc(title)}"><h3>${esc(title)}</h3>
+      <ul class="cmp-plan">${lines.map(([i, t]) => `<li class="${i}">${ic(i === 'warn' ? 'info' : i)}<span>${t}</span></li>`).join('')}</ul>
+      <div class="clash-foot"><span></span><span class="cmp-btns"><button data-m="">Cancel</button><button data-m="go" class="${danger ? 'danger' : 'pri'}">${esc(okLabel)}</button></span></div></div>`;
+    if (CMP) CMP.confirming = true;
+    const done = v => { el.remove(); removeEventListener('keydown', key, true); if (CMP) CMP.confirming = false; resolve(v); };
+    const key = e => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); done(false); } };
+    el.addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (b) done(!!b.dataset.m); });
+    addEventListener('keydown', key, true); document.body.appendChild(el); el.querySelector('button[data-m=""]').focus();
+  });
 }
 
 /* ================= toast ================= */
