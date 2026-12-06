@@ -49,6 +49,7 @@ You can also open `src/index.html` straight in a browser to try the UI in demo m
 | `src-tauri/src/main.rs` | File system, drives, network, watcher |
 | `src-tauri/src/transfers.rs` | Copy/move with progress, pause/resume and cancel (unit-tested) |
 | `src-tauri/src/compare.rs` | Folder compare for Compare → Update / Mirror (unit-tested) |
+| `src-tauri/src/search.rs` | Search with filters (unit-tested) |
 | `src-tauri/src/shell.rs` | Windows right-click menu and Properties |
 | `src-tauri/src/term.rs` | Built-in terminal (ConPTY) |
 | `src-tauri/src/defexp.rs` | "Replace File Explorer" (Win+E and folder opening) |
@@ -58,6 +59,17 @@ You can also open `src/index.html` straight in a browser to try the UI in demo m
 Customise → About shows the version and a **Check for updates** button. It asks GitHub for the latest release; if there is a newer one, **Download and install** fetches the setup exe and runs it quietly — RDX Explorer closes, updates, and reopens, keeping the Replace File Explorer switches. The app also checks once a day when it starts and shows a small notice if something newer is out (switch off under About).
 
 While the repository is private, GitHub needs a token for this: create a fine-grained personal access token with read-only **Contents** on rdx-explorer and paste it under About → GitHub token. Once the repository is public no token is needed.
+
+## Search with filters
+
+**Ctrl F**, the sliders button beside a pane's Filter box, or the command palette opens Search for the pane's folder. It looks in subfolders too (untick **Include subfolders** for just this folder), and every filter you set must match:
+
+- **Name**: words that must all be in the name (`bracket m8`), or a pattern with `*` and `?` matched against the whole name (`BG2-1*.sldprt`).
+- **Type**: anything, files only or folders only.
+- **Kind of file**: CAD, Documents, Pictures, Video, Audio, Archives, Code (hover a chip for its extensions), plus any other extensions typed in (`nc, ipt`).
+- **Size** (at least / at most), **Date modified** (today, last 7 or 30 days, this year, more than a year ago, or between two dates), and **Containing text** (reads files up to 50 MB; slower).
+
+Results stop at 5,000. Double-click one to open it, or use its arrow button to show it in the pane. Tick results (**Select all** or Ctrl A ticks every one, then untick any you don't want; ticking none uses all of them) and **Copy to…** or **Move to…** a folder open in a pane, a favourite, or a typed path. Same-named items go through the usual Replace / Keep both / Skip question; results from different folders that share a name are always kept as "name (2)" rather than replacing each other.
 
 ## Compare folders
 
