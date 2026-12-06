@@ -150,6 +150,7 @@ fn app_version() -> &'static str {
 }
 mod shell;
 mod compare;
+mod search;
 mod term;
 mod transfers;
 
@@ -487,7 +488,26 @@ async fn compare_folders(
     r.map_err(|e| e.to_string())?
 }
 
-/// "pause", "resume" or "cancel" a running transfer (or "cancel" a compare).
+/// Searches a folder with the filters in `query` (see `search::run`). Stop it with
+/// `transfer_control(id, "cancel")`. Emits "search-progress" while searching.
+#[tauri::command]
+async fn search_folder(
+    app: AppHandle,
+    state: State<'_, transfers::Transfers>,
+    id: u32,
+    root: String,
+    query: search::Query,
+) -> Result<search::Report, String> {
+    let ctl = state.start(id);
+    let emit: search::Emit = Box::new(move |p| {
+        let _ = app.emit("search-progress", p);
+    });
+    let r = tauri::async_runtime::spawn_blocking(move || search::run(Some(emit), ctl, id, &root, &query)).await;
+    state.finish(id);
+    r.map_err(|e| e.to_string())?
+}
+
+/// "pause", "resume" or "cancel" a running transfer (or "cancel" a compare or search).
 #[tauri::command]
 fn transfer_control(state: State<'_, transfers::Transfers>, id: u32, action: String) -> Result<(), String> {
     state.control(id, &action)
@@ -586,7 +606,7 @@ fn main() {
         .manage(term::Terms::default())
         .invoke_handler(tauri::generate_handler![
             init, drives, list_dir, open_path, reveal, rename_path, make_dir, trash_paths, transfer, transfer_clashes,
-            transfer_control, sync_copy, compare_folders,
+            transfer_control, sync_copy, compare_folders, search_folder,
             read_text, dir_size, watch_dirs, shell_menu, drag_out, properties, network_drive_dialog, open_terminal, make_file,
             term::term_open, term::term_write, term::term_resize, term::term_close,
             defexp::default_explorer_status, defexp::set_open_folders, defexp::set_win_e,

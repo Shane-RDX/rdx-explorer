@@ -416,6 +416,45 @@ body:has(.cmp-wrap) .toast.show{transform:translate(-50%,0)}
 .cmp-foot .cmp-link{border-color:transparent;color:var(--muted)}
 .cmp-foot .seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-right:4px}
 .cmp-foot .seg button{border:0;border-radius:0}.cmp-foot .seg button.on{background:color-mix(in srgb,var(--accent) 22%,transparent)}
+/* Search window (Ctrl F): reuses the Compare window's frame, list and footer */
+.srch-form{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px 14px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.srch-f{display:grid;gap:4px;min-width:0}
+.srch-f>small{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.srch-f input[type=text],.srch-f input[type=number],.srch-f input[type=date],.srch-f select{height:30px;min-width:0;padding:0 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font:inherit;font-size:12.5px;outline:none}
+.srch-f input:focus,.srch-f select:focus{border-color:color-mix(in srgb,var(--accent) 60%,var(--line))}
+.srch-f .row{display:flex;gap:6px;align-items:center;min-width:0}.srch-f .row>*{flex:1;min-width:0}.srch-f .row>span{flex:none;font-size:12px;color:var(--muted)}
+.srch-f .row select.u{flex:none;width:64px}.srch-f .row select[data-f=date]{flex:1.3}
+.srch-f{grid-column:span 2}.srch-half{grid-column:span 3}.srch-wide{grid-column:1/-1}
+@media (max-width:900px){.srch-f,.srch-half{grid-column:1/-1}}
+.srch-kinds{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.srch-kinds button{display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--text);font:inherit;font-size:12px;cursor:pointer}
+.srch-kinds button::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--c,var(--muted))}
+.srch-kinds button.on{border-color:var(--c,var(--accent));background:color-mix(in srgb,var(--c,var(--accent)) 15%,transparent)}
+.srch-kinds input{width:150px;flex:none !important}
+.srch-seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;height:30px}
+.srch-seg button{flex:1;border:0;background:transparent;color:var(--text);font:inherit;font-size:12px;cursor:pointer;padding:0 8px}
+.srch-seg button.on{background:color-mix(in srgb,var(--accent) 22%,transparent)}
+.srch-go{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.srch-go button{display:flex;align-items:center;gap:6px;height:30px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--text);cursor:pointer;font:inherit;font-size:12.5px}
+.srch-go button.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.srch-go button svg.i{width:14px;height:14px}
+.srch-go button:disabled{opacity:.4;cursor:default}
+.srch-row{grid-template-columns:18px minmax(0,1.3fr) minmax(0,1fr) 80px 120px 28px}
+.srch-row>span:nth-child(n+4){display:block;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--muted)}
+.srch-row .cmp-name+span{color:var(--muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srch-row.cmp-hd button{all:unset;cursor:pointer}.srch-row.cmp-hd button.on{color:var(--text)}
+.srch-row .srch-show{display:grid;place-items:center;width:24px;height:24px;border-radius:6px;border:1px solid transparent;background:transparent;color:var(--muted);cursor:pointer}
+.srch-row .srch-show:hover{border-color:var(--accent);color:var(--text)}.srch-row .srch-show svg.i{width:14px;height:14px}
+.srch-dest{position:absolute;bottom:58px;left:16px;z-index:3;width:min(460px,calc(100% - 32px));max-height:60%;overflow:auto;padding:8px;border-radius:var(--radius);background:var(--panel);border:1px solid var(--line);box-shadow:0 20px 50px -10px rgba(0,0,0,.55)}
+.srch-dest h4{margin:6px 8px;font-size:12.5px}
+.srch-dest .g{margin:8px 8px 2px;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.srch-dest button.d{display:flex;align-items:center;gap:8px;width:100%;padding:6px 8px;border-radius:8px;border:0;background:transparent;color:var(--text);font:inherit;font-size:12.5px;text-align:left;cursor:pointer}
+.srch-dest button.d:hover{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.srch-dest button.d span{display:grid;min-width:0}.srch-dest button.d small{font:11px var(--mono);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srch-dest .row{display:flex;gap:6px;margin:4px 8px 6px}
+.srch-dest input{flex:1;min-width:0;height:30px;padding:0 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font:12px var(--mono);outline:none}
+.srch-dest .row button{padding:0 12px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer;font:inherit;font-size:12.5px}
+.cmp{position:relative}
 .clash ul.cmp-plan{list-style:none;margin:6px 0 4px;padding:0;display:grid;gap:9px;border:0;max-height:none;overflow:visible}
 .clash .cmp-plan li{display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.45;padding:0}
 .clash .cmp-plan li span{white-space:normal;overflow:visible}
@@ -765,6 +804,7 @@ const API = TAURI ? (() => {
     transfer: (id, srcs, dest, copy, mode) => inv('transfer', {id, srcs, dest, copy, mode}),
     transferCtl: (id, action) => inv('transfer_control', {id, action}),
     compare: (id, left, right, content) => inv('compare_folders', {id, left, right, content}),
+    search: (id, root, query) => inv('search_folder', {id, root, query}),
     syncCopy: (id, jobs) => inv('sync_copy', {id, jobs}),
     clashes: (srcs, dest) => inv('transfer_clashes', {srcs, dest}),
     readText: path => inv('read_text', {path}),
@@ -829,6 +869,31 @@ const API = TAURI ? (() => {
         });
       })(A, B, '');
       return ok(rep);
+    },
+    search: (id, root, q) => {
+      const R = node(root); if (!R || R.type !== 'dir') return Promise.reject(`${root} isn't a folder that can be searched.`);
+      const rep = {hits: [], scanned: 0, cancelled: false, truncated: false, errors: []};
+      const name = q.name.trim().toLowerCase(), pat = /[*?]/.test(name) ? new RegExp('^' + name.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$') : null;
+      const words = pat ? [] : name.split(/\s+/).filter(Boolean), text = q.text.trim().toLowerCase();
+      const ok = (n, dir) => {
+        const lo = n.name.toLowerCase();
+        if (dir ? q.kind === 'files' : q.kind === 'folders') return false;
+        if (pat ? !pat.test(lo) : !words.every(w => lo.includes(w))) return false;
+        if (q.exts.length && (dir || !q.exts.includes(extOf(n.name)))) return false;
+        if ((q.minSize != null || q.maxSize != null || text) && dir) return false;
+        if ((q.minSize != null && n.size < q.minSize) || (q.maxSize != null && n.size > q.maxSize)) return false;
+        if ((q.after != null && n.mtime < q.after) || (q.before != null && n.mtime > q.before)) return false;
+        return !text || String(fakeText(n) || '').toLowerCase().includes(text);
+      };
+      (function walk(d, rel) {
+        for (const c of Object.values(d.children).sort((a, b) => a.name.localeCompare(b.name))) {
+          if (c.hidden && !q.hidden) continue;
+          rep.scanned++; const here = rel ? rel + '\\' + c.name : c.name, dir = c.type === 'dir';
+          if (ok(c, dir)) rep.hits.push({rel: here, name: c.name, dir, size: dir ? 0 : c.size || 0, mtime: c.mtime || 0, hidden: !!c.hidden});
+          if (dir && q.subfolders !== false) walk(c, here);
+        }
+      })(R, '');
+      return new Promise(r => setTimeout(() => r(rep), 150));
     },
     syncCopy: (id, jobs) => { let c = 0; for (const j of jobs) { const [d, a] = parentOf(j.src), n = d && d.children[a], dd = node(j.dest); if (n && dd) { dd.children[a] = clone(n); c++; } } return ok({count: c, cancelled: false}); },
     transfer: (id, srcs, dest, copy, mode) => { const dd = node(dest); let c = 0; for (const s of srcs) { const [d, a] = parentOf(s); const n = d.children[a]; if (!n || (!copy && d === dd)) continue; const taken = d !== dd && dd.children[a]; if (taken && mode === 'skip') continue; const nm = taken && mode === 'replace' ? a : uniqueName(new Set(Object.keys(dd.children)), a); const m = copy ? clone(n) : n; m.name = nm; dd.children[nm] = m; if (!copy) delete d.children[a]; c++; } return ok({count: c, cancelled: false}); },
@@ -1514,6 +1579,7 @@ function paneHTML(id) {
       ${crumbs}
       <button class="icon-btn ${tab.group ? 'on' : ''}" data-act="sortmenu" title="Sort and group${tab.group ? ' — grouped by ' + GROUPS[tab.group].label.toLowerCase() : ''}">${ic('sort')}</button>
       <label class="filter">${ic('search')}<input data-fk="filter" placeholder="Filter" value="${esc(tab.filter)}" spellcheck="false"></label>
+      <button class="icon-btn" data-act="search" title="Search here and in subfolders, with filters (Ctrl F)">${ic('sliders')}</button>
       <div class="seg">${[['details','list','Details (Ctrl 1)'],['grid','grid','Grid (Ctrl 2)'],['columns','columns','Columns (Ctrl 3)']].map(([v, i, t]) => `<button class="icon-btn ${tab.view === v ? 'on' : ''}" data-act="view" data-v="${v}" title="${t}">${ic(i)}</button>`).join('')}</div>
     </div>
     <div class="body view-${tab.view}" data-body="${id}" data-scroll="${id}-${pane.at}-${tab.path.join('/')}" tabindex="-1">${bodyHTML(id, tab)}</div>
@@ -1786,6 +1852,7 @@ function commands() {
   [80, 90, 100, 110, 125, 150].forEach(v => c.push({g:'Scale', l:`Interface scale ${v}%`, i:'zoom', run:() => { S.settings.uiScale = v; render(); }}));
   Object.keys(DENSITY).forEach(d => c.push({g:'Scale', l:`Density: ${d}`, i:'list', run:() => { S.settings.density = d; Object.assign(S.settings, DENSITY[d]); render(); }}));
   c.push({g:'Pane', l:'Compare folders (the two panes, or two selected folders)', i:'compare', run:compareFromUI});
+  c.push({g:'Pane', l:'Search this folder with filters', i:'search', k:'Ctrl F', run:() => openSearch(activeTab().path)});
   c.push({g:'Pane', l:'New tab', i:'plus', k:'Ctrl T', run:() => addTab(S.active)});
   c.push({g:'Pane', l:'New folder', i:'folderPlus', k:'Ctrl Shift N', run:() => newFolder(S.active)});
   [['details','list'],['grid','grid'],['columns','columns']].forEach(([v, i], n) => c.push({g:'View', l:`View as ${v}`, i, k:`Ctrl ${n + 1}`, run:() => { tab.view = v; render(); }}));
@@ -2323,6 +2390,242 @@ function cmpConfirm(title, lines, okLabel, danger) {
 }
 
 /* ================= toast ================= */
+/* ================= search (Ctrl F) =================
+   Searches the active pane's folder and its subfolders with several filters at once (name or
+   pattern, files / folders, kinds and extensions, size, date modified, text inside files). Every
+   filter that is set must match. The results can be opened, shown in the pane, or ticked and
+   copied or moved into another folder (one transfer with the usual progress card). */
+const SRCH_KINDS = [
+  ['cad', 'CAD', '#22d3ee', 'sldprt sldasm slddrw step stp stl dxf dwg igs iges x_t f3d 3mf'],
+  ['doc', 'Documents', '#38bdf8', 'pdf doc docx xls xlsx csv ppt pptx txt md rtf odt ods'],
+  ['image', 'Pictures', '#f472b6', 'png jpg jpeg gif webp svg bmp tif tiff heic'],
+  ['video', 'Video', '#a78bfa', 'mp4 mov mkv avi wmv webm'],
+  ['audio', 'Audio', '#fb923c', 'mp3 wav flac m4a aac ogg'],
+  ['archive', 'Archives', '#fbbf24', 'zip 7z rar tar gz'],
+  ['code', 'Code', '#60a5fa', 'js ts tsx json css html c cpp h py cs rs ps1 bat cmd'],
+];
+const SRCH_UNITS = {KB: 1024, MB: 1024 ** 2, GB: 1024 ** 3};
+const SRCH_DATES = [['', 'Any time'], ['today', 'Today'], ['7', 'Last 7 days'], ['30', 'Last 30 days'], ['year', 'This year'], ['old', 'More than a year ago'], ['custom', 'Between dates…']];
+const srchBlank = () => ({name: '', kind: 'any', kinds: [], exts: '', min: '', minU: 'MB', max: '', maxU: 'MB', date: '', from: '', to: '', text: '', sub: true, hidden: !!S.settings.showHidden});
+let SRCH = null, SRCH_LAST = null;
+
+/** The form's filters as the backend's query. */
+function srchQuery(f) {
+  const exts = [...f.kinds.flatMap(k => SRCH_KINDS.find(x => x[0] === k)[3].split(' ')), ...f.exts.split(/[\s,;]+/)].map(e => e.replace(/^\*?\./, '').toLowerCase()).filter(Boolean);
+  const num = (v, u) => v === '' || isNaN(+v) ? null : Math.round(+v * SRCH_UNITS[u]);
+  const day = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
+  const today = new Date(new Date().toDateString()).getTime();
+  let after = null, before = null;
+  if (f.date === 'today') after = today;
+  else if (f.date === '7' || f.date === '30') after = today - (+f.date - 1) * 864e5;
+  else if (f.date === 'year') after = new Date(new Date().getFullYear(), 0, 1).getTime();
+  else if (f.date === 'old') before = Date.now() - 365 * 864e5;
+  else if (f.date === 'custom') { if (f.from) after = day(f.from); if (f.to) before = day(f.to) + 864e5 - 1; }
+  return {name: f.name.trim(), kind: f.kind, exts: [...new Set(exts)], minSize: num(f.min, f.minU), maxSize: num(f.max, f.maxU), after, before, text: f.text, subfolders: f.sub, hidden: f.hidden};
+}
+const srchActive = f => { const q = srchQuery(f); return !!(q.name || q.kind !== 'any' || q.exts.length || q.minSize != null || q.maxSize != null || q.after != null || q.before != null || q.text.trim()); };
+
+function openSearch(path) {
+  closeSearch();
+  const el = document.createElement('div'); el.className = 'clash-wrap cmp-wrap';
+  el.innerHTML = `<div class="cmp" role="dialog" aria-modal="true" aria-label="Search">
+    <div class="cmp-head"><div class="cmp-side srch-where"></div><button class="cmp-ib" data-c="close" title="Close (Esc)">${ic('x')}</button></div>
+    <form class="srch-form" autocomplete="off"></form><div class="cmp-list"></div><div class="cmp-foot"></div></div>`;
+  const S_ = SRCH = {el, path: [...path], f: SRCH_LAST ? {...SRCH_LAST, kinds: [...SRCH_LAST.kinds]} : srchBlank(), rep: null, err: '', busy: null, checked: new Set(), sort: {k: 'rel', d: 1}, dest: null};
+  S_.key = e => {
+    e.stopPropagation(); if (SRCH !== S_) return;
+    if (e.key === 'Escape') { e.preventDefault(); if (S_.dest) { S_.dest = null; return drawSrchDest(); } return closeSearch(); }
+    if (e.key === 'Enter' && e.target.dataset.c === 'destpath') { e.preventDefault(); srchTransfer(e.target.value); }
+  };
+  addEventListener('keydown', S_.key, true);
+  el.addEventListener('click', srchClick); el.addEventListener('input', srchInput); el.addEventListener('change', srchInput);
+  el.addEventListener('dblclick', e => { const r = e.target.closest('[data-hit]'); if (r && !e.target.closest('input,button')) srchOpen(+r.dataset.hit); });
+  el.addEventListener('submit', e => { e.preventDefault(); runSearch(); });
+  document.body.appendChild(el);
+  drawSearch(true);
+  el.querySelector('[data-f=name]').focus();
+}
+function closeSearch() {
+  const S_ = SRCH; if (!S_) return; SRCH = null;
+  if (S_.busy) API.transferCtl(S_.busy.id, 'cancel').catch(() => {});
+  removeEventListener('keydown', S_.key, true); S_.el.remove();
+}
+async function runSearch() {
+  const S_ = SRCH; if (!S_ || (S_.busy && S_.busy.kind === 'move')) return;
+  if (S_.busy) API.transferCtl(S_.busy.id, 'cancel').catch(() => {});
+  if (!srchActive(S_.f)) return toast('Set at least one filter, such as part of the name or a kind of file', 'search');
+  SRCH_LAST = {...S_.f, kinds: [...S_.f.kinds]};
+  const id = ++_xferId; S_.busy = {kind: 'scan', id, scanned: 0, found: 0, at: ''}; S_.rep = null; S_.err = ''; S_.checked.clear(); S_.dest = null; drawSearch();
+  try { const rep = await API.search(id, pathStr(S_.path), srchQuery(S_.f)); if (SRCH === S_ && S_.busy && S_.busy.id === id) S_.rep = rep; }
+  catch (e) { if (SRCH === S_ && S_.busy && S_.busy.id === id) S_.err = String(e); }
+  finally { if (SRCH === S_ && S_.busy && S_.busy.id === id) { S_.busy = null; drawSearch(); } }
+}
+API.on('search-progress', p => {
+  const S_ = SRCH; if (!S_ || !S_.busy || S_.busy.id !== p.id) return;
+  Object.assign(S_.busy, p);
+  const at = S_.el.querySelector('.cmp-at'); if (at) at.textContent = `${plural(p.scanned, 'item')} checked · ${p.found.toLocaleString()} found · ${p.at}`;
+});
+function srchFormHTML() {
+  const f = SRCH.f, o = (v, l, cur) => `<option value="${v}"${v === cur ? ' selected' : ''}>${l}</option>`;
+  const units = cur => Object.keys(SRCH_UNITS).map(u => o(u, u, cur)).join('');
+  const seg = SRCH_KINDS.map(([k, l, c]) => `<button type="button" data-c="kind" data-k="${k}" class="${f.kinds.includes(k) ? 'on' : ''}" style="--c:${c}" title="${SRCH_KINDS.find(x => x[0] === k)[3].split(' ').map(e => '.' + e).join(' ')}">${l}</button>`).join('');
+  return `<label class="srch-f"><small>Name</small><input type="text" data-f="name" value="${esc(f.name)}" placeholder="Words in the name, or a pattern like *.pdf" spellcheck="false"></label>
+    <div class="srch-f"><small>Type</small><div class="srch-seg">${[['any', 'Anything'], ['files', 'Files'], ['folders', 'Folders']].map(([v, l]) => `<button type="button" data-c="type" data-v="${v}" class="${f.kind === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+    <label class="srch-f"><small>Containing text</small><input type="text" data-f="text" value="${esc(f.text)}" placeholder="Text inside the file (slower)" spellcheck="false"></label>
+    <div class="srch-f srch-wide"><small>Kind of file</small><div class="srch-kinds">${seg}<input type="text" data-f="exts" value="${esc(f.exts)}" placeholder="Other: pdf, nc, ipt" spellcheck="false" title="File extensions, separated by spaces or commas"></div></div>
+    <div class="srch-f srch-half"><small>Size</small><div class="row"><input type="number" min="0" step="any" data-f="min" value="${esc(f.min)}" placeholder="At least"><select class="u" data-f="minU">${units(f.minU)}</select><span>to</span><input type="number" min="0" step="any" data-f="max" value="${esc(f.max)}" placeholder="At most"><select class="u" data-f="maxU">${units(f.maxU)}</select></div></div>
+    <div class="srch-f srch-half"><small>Date modified</small><div class="row"><select data-f="date">${SRCH_DATES.map(([v, l]) => o(v, l, f.date)).join('')}</select>${f.date === 'custom' ? `<input type="date" data-f="from" value="${esc(f.from)}" title="From"><input type="date" data-f="to" value="${esc(f.to)}" title="To (included)">` : ''}</div></div>
+    <div class="srch-f srch-wide srch-go">
+      <label class="cmp-opt"><input type="checkbox" data-f="sub"${f.sub ? ' checked' : ''}> Include subfolders</label>
+      <label class="cmp-opt" style="margin-right:auto"><input type="checkbox" data-f="hidden"${f.hidden ? ' checked' : ''}> Include hidden items</label>
+      <button type="button" data-c="clear">Clear filters</button>
+      <button type="submit" class="pri">${ic('search')}Search</button>
+    </div>`;
+}
+function drawSearch(form) {
+  const S_ = SRCH; if (!S_) return;
+  const p = S_.path;
+  S_.el.querySelector('.srch-where').innerHTML = `<small>Search in${onNetwork(p) ? ' · network drive' : ''}</small><b>${esc(cmpName(p))}</b><span title="${esc(pathStr(p))}">${esc(pathStr(p))}</span>`;
+  if (form) S_.el.querySelector('.srch-form').innerHTML = srchFormHTML();
+  S_.el.querySelector('.cmp-list').innerHTML = srchListHTML();
+  drawSrchFoot();
+}
+function srchHits() {
+  const S_ = SRCH; if (!S_.rep) return [];
+  const {k, d} = S_.sort, rows = S_.rep.hits.map((h, i) => [h, i]);
+  const key = h => k === 'name' ? h.name.toLowerCase() : k === 'size' ? h.size : k === 'mtime' ? h.mtime : h.rel.toLowerCase();
+  return rows.sort(([a], [b]) => { const x = key(a), y = key(b); return (x < y ? -1 : x > y ? 1 : 0) * d || (a.dir === b.dir ? 0 : a.dir ? -1 : 1); });
+}
+function srchListHTML() {
+  const S_ = SRCH, rep = S_.rep;
+  if (S_.busy && S_.busy.kind === 'scan') return `<div class="cmp-msg"><div class="cmp-spin"></div><b>Searching…</b><span class="cmp-at">${S_.busy.scanned ? `${plural(S_.busy.scanned, 'item')} checked · ${S_.busy.found.toLocaleString()} found · ${esc(S_.busy.at)}` : 'Starting'}</span><button data-c="stop">Stop</button></div>`;
+  if (S_.err) return `<div class="cmp-msg">${ic('x')}<b>Couldn't search</b><span>${esc(S_.err)}</span></div>`;
+  if (!rep) return `<div class="cmp-msg">${ic('search')}<b>Set the filters and press Search</b><span>Every filter you set must match. Leave one empty to ignore it.</span></div>`;
+  const notes = (rep.cancelled ? `<div class="cmp-note">${ic('info')}Stopped before the end, so there may be more.</div>` : '')
+    + (rep.truncated ? `<div class="cmp-note">${ic('info')}Stopped at ${rep.hits.length.toLocaleString()} results. Add a filter to narrow it down.</div>` : '')
+    + (rep.errors.length ? `<div class="cmp-note" title="${esc(rep.errors.join('\n'))}">${ic('lock')}${plural(rep.errors.length, 'folder')} couldn't be read and ${rep.errors.length === 1 ? 'was' : 'were'} skipped (hover for details).</div>` : '');
+  if (!rep.hits.length) return notes + `<div class="cmp-msg">${ic('search')}<b>Nothing found</b><span>${plural(rep.scanned, 'item')} checked</span></div>`;
+  const rows = srchHits(), shown = rows.slice(0, 3000), allOn = rows.every(([, i]) => S_.checked.has(i));
+  const hd = (k, l) => `<button data-c="sort" data-k="${k}" class="${S_.sort.k === k ? 'on' : ''}">${l}${S_.sort.k === k ? (S_.sort.d > 0 ? ' ↑' : ' ↓') : ''}</button>`;
+  return notes + `<div class="cmp-row cmp-hd srch-row"><input type="checkbox" data-c="all" title="Tick everything found"${allOn ? ' checked' : ''}><span>${hd('name', 'Name')}</span><span>${hd('rel', 'Folder')}</span><span>${hd('size', 'Size')}</span><span>${hd('mtime', 'Modified')}</span><span></span></div>`
+    + shown.map(([h, i]) => srchRowHTML(h, i)).join('')
+    + (rows.length > shown.length ? `<div class="cmp-more">Showing 3,000 of ${rows.length.toLocaleString()}. Tick-all, Copy and Move still cover all of them.</div>` : '');
+}
+function srchRowHTML(h, i) {
+  const on = SRCH.checked.has(i), dir = h.rel.split(/[\\/]/).slice(0, -1).join('\\');
+  return `<label class="cmp-row srch-row${on ? ' on' : ''}" data-hit="${i}"><input type="checkbox" data-c="row" data-i="${i}"${on ? ' checked' : ''}>`
+    + `<span class="cmp-name" title="${esc(h.name)}">${h.dir ? folderSVG(16) : fileSVG(16, {name: h.name, type: 'file', ext: extOf(h.name)})}<span>${esc(h.name)}</span></span>`
+    + `<span title="${esc(pathStr([...SRCH.path, ...h.rel.split(/[\\/]/).slice(0, -1)]))}">${dir ? esc(dir) : '<i>(this folder)</i>'}</span>`
+    + `<span>${h.dir ? '' : fmtSize(h.size)}</span><span title="${h.mtime ? esc(new Date(h.mtime).toLocaleString()) : ''}">${fmtDate(h.mtime)}</span>`
+    + `<button class="srch-show" data-c="show" data-i="${i}" title="Show it in the pane">${ic('open')}</button></label>`;
+}
+/** What Copy and Move act on: the ticked results, or all of them. Items inside a folder that is
+    also in the list are left out (they go along with it). */
+function srchPicked() {
+  const S_ = SRCH, rep = S_.rep; if (!rep) return [];
+  const list = (S_.checked.size ? [...S_.checked].map(i => rep.hits[i]) : rep.hits).filter(Boolean);
+  const dirs = new Set(list.filter(h => h.dir).map(h => h.rel.toLowerCase()));
+  return list.filter(h => { const parts = h.rel.toLowerCase().split(/[\\/]/); for (let n = 1; n < parts.length; n++) if (dirs.has(parts.slice(0, n).join('\\'))) return false; return true; });
+}
+function drawSrchFoot() {
+  const S_ = SRCH; if (!S_) return;
+  const rep = S_.rep, busy = !!S_.busy, n = rep ? (S_.checked.size || rep.hits.length) : 0, what = S_.checked.size ? `${n.toLocaleString()} ticked` : `all ${n.toLocaleString()}`;
+  const dis = !rep || !rep.hits.length || busy ? ' disabled' : '';
+  S_.el.querySelector('.cmp-foot').innerHTML = `<div class="cmp-selbar">${rep && rep.hits.length ? (S_.checked.size ? `<span><b>${S_.checked.size.toLocaleString()}</b> ticked</span><button data-c="none" class="cmp-link"${busy ? ' disabled' : ''}>Clear</button>` : `<span class="cmp-hint">${plural(rep.hits.length, 'result')}${rep.hits.length > 1 ? ' · tick some to copy or move just those' : ''}</span>`) : `<span class="cmp-hint">Double-click a result to open it</span>`}</div>
+    <div class="cmp-sync"><button data-c="dest" data-copy="1"${dis}>${ic('copy')}Copy ${what} to…</button><button data-c="dest" data-copy="0" class="pri"${dis}>${ic('moveR')}Move ${what} to…</button></div>`;
+  drawSrchDest();
+}
+/** The folder chooser for Copy / Move: the other panes' folders, favourites, or a typed path. */
+function drawSrchDest() {
+  const S_ = SRCH; if (!S_) return;
+  S_.el.querySelector('.srch-dest')?.remove();
+  if (!S_.dest) return;
+  const seen = new Set(), opt = (p, label, i) => { const k = keyOf(p); if (seen.has(k)) return ''; seen.add(k); return `<button class="d" data-c="to" data-p="${esc(pathStr(p))}">${p.length === 1 ? ic('drive') : folderSVG(18)}<span><b>${esc(label)}</b><small>${esc(pathStr(p))}</small></span></button>`; };
+  const panes = leafIds(S.layout).map((id, n) => opt(cur(S.panes[id]).path, `Pane ${n + 1}: ${cmpName(cur(S.panes[id]).path)}`)).join('');
+  const favs = S.groups.flatMap(g => g.items.map(p => opt(p, p.length === 1 ? rootLabel(p[0]) : p.at(-1)))).join('');
+  const box = document.createElement('div'); box.className = 'srch-dest';
+  box.innerHTML = `<h4>${S_.dest.copy ? 'Copy' : 'Move'} ${plural(srchPicked().length, 'item')} to…</h4>
+    <div class="g">Open in a pane</div>${panes}${favs ? `<div class="g">Favourites</div>${favs}` : ''}
+    <div class="g">Another folder</div><div class="row"><input data-c="destpath" placeholder="Type or paste a folder path" spellcheck="false"><button data-c="todest">${S_.dest.copy ? 'Copy' : 'Move'}</button></div>`;
+  S_.el.querySelector('.cmp').appendChild(box);
+}
+async function srchTransfer(destStr) {
+  const S_ = SRCH; if (!S_ || !S_.dest) return;
+  const copy = S_.dest.copy, destPath = splitPath(destStr);
+  if (!destPath.length || !isRoot(destPath[0])) return toast('That isn’t a folder path', 'x');
+  try { await API.list(pathStr(destPath)); } catch (e) { return toast(`Can’t open <b>${esc(pathStr(destPath))}</b>: ${esc(String(e))}`, 'x'); }
+  const dk = keyOf(destPath).toLowerCase();
+  let items = srchPicked().map(h => [...S_.path, ...h.rel.split(/[\\/]/)]);
+  if (items.some(p => (dk + '/').startsWith((keyOf(p) + '/').toLowerCase()))) return toast('Can’t put a folder inside itself: the destination is in one of the results', 'x');
+  if (!copy) items = items.filter(p => keyOf(p.slice(0, -1)).toLowerCase() !== dk); // already there
+  if (!items.length) return toast(`Nothing to move: everything is already in <b>${esc(cmpName(destPath))}</b>`, 'check');
+  S_.dest = null; drawSrchDest();
+  const srcs = items.map(pathStr), dest = pathStr(destPath), names = items.map(p => p.at(-1).toLowerCase());
+  const dupes = names.length !== new Set(names).size;
+  let mode = 'rename';
+  const clashes = await API.clashes(srcs, dest).catch(() => []);
+  if (clashes.length) {
+    mode = S.settings.clash && S.settings.clash !== 'ask' ? S.settings.clash : await askClash(clashes, destPath, copy, items.length);
+    if (!mode) return;
+    if (mode === 'skip' && clashes.length === items.length) return toast(`Skipped — everything is already in <b>${esc(cmpName(destPath))}</b>`, 'x');
+  }
+  // Results from different folders can share a name: never let one replace another.
+  if (dupes && mode === 'replace') mode = 'rename';
+  toast(`${copy ? 'Copying' : 'Moving'} ${plural(items.length, 'item')}…`, copy ? 'copy' : 'refresh');
+  const id = ++_xferId; XFERS.set(id, {id, state: 'run'});
+  S_.busy = {kind: 'move', id}; drawSrchFoot();
+  const parents = [...new Map(items.map(p => [keyOf(p.slice(0, -1)), p.slice(0, -1)])).values()].filter(p => CACHE.has(keyOf(p)));
+  try {
+    const {count, cancelled} = await API.transfer(id, srcs, dest, copy, mode);
+    if (cancelled) toast(`${copy ? 'Copy' : 'Move'} cancelled · <b>${count}</b> of ${plural(items.length, 'item')} ${copy ? 'copied' : 'moved'}`, 'x');
+    else if (count) toast(`${copy ? 'Copied' : 'Moved'} <b>${plural(count, 'item')}</b> to <b>${esc(cmpName(destPath))}</b>${dupes ? ' · same names kept as “name (2)”' : ''}`, copy ? 'copy' : 'check');
+  } catch (e) { fail(e); }
+  finally {
+    endXfer(id);
+    await reload(...parents, destPath).catch(() => {}); render();
+    if (SRCH === S_) { S_.busy = null; copy ? drawSrchFoot() : runSearch(); }
+  }
+}
+function srchOpen(i) { const h = SRCH && SRCH.rep && SRCH.rep.hits[i]; if (!h) return; const p = [...SRCH.path, ...h.rel.split(/[\\/]/)]; if (h.dir) { srchShow(i, true); } else API.open(pathStr(p)).catch(fail); }
+/** Shows a result in the active pane: its folder, with it selected (or the folder itself opened). */
+function srchShow(i, into) {
+  const h = SRCH && SRCH.rep && SRCH.rep.hits[i]; if (!h) return;
+  const p = [...SRCH.path, ...h.rel.split(/[\\/]/)], tab = activeTab();
+  closeSearch();
+  if (into) go(tab, p); else { go(tab, p.slice(0, -1)); tab.sel = [p.at(-1)]; }
+  render();
+}
+function srchClick(e) {
+  const S_ = SRCH; if (!S_) return;
+  if (S_.dest && !e.target.closest('.srch-dest, [data-c=dest]')) { S_.dest = null; drawSrchDest(); }
+  const b = e.target.closest('[data-c]'); if (!b || b.disabled) return;
+  const f = S_.f;
+  switch (b.dataset.c) {
+    case 'close': return closeSearch();
+    case 'stop': if (S_.busy && S_.busy.kind === 'scan') API.transferCtl(S_.busy.id, 'cancel').catch(fail); return;
+    case 'type': f.kind = b.dataset.v; S_.el.querySelectorAll('[data-c=type]').forEach(x => x.classList.toggle('on', x === b)); return;
+    case 'kind': f.kinds = toggleIn(f.kinds, b.dataset.k); b.classList.toggle('on'); return;
+    case 'clear': S_.f = srchBlank(); return drawSearch(true);
+    case 'sort': S_.sort = {k: b.dataset.k, d: S_.sort.k === b.dataset.k ? -S_.sort.d : 1}; S_.el.querySelector('.cmp-list').innerHTML = srchListHTML(); return;
+    case 'none': S_.checked.clear(); S_.el.querySelector('.cmp-list').innerHTML = srchListHTML(); return drawSrchFoot();
+    case 'show': e.preventDefault(); return srchShow(+b.dataset.i);
+    case 'dest': S_.dest = S_.dest && S_.dest.copy === (b.dataset.copy === '1') ? null : {copy: b.dataset.copy === '1'}; drawSrchDest(); S_.el.querySelector('.srch-dest input')?.focus(); return;
+    case 'to': return srchTransfer(b.dataset.p);
+    case 'todest': return srchTransfer(S_.el.querySelector('[data-c=destpath]').value);
+  }
+}
+function srchInput(e) {
+  const S_ = SRCH, t = e.target; if (!S_) return;
+  if (t.dataset.f) {
+    S_.f[t.dataset.f] = t.type === 'checkbox' ? t.checked : t.value;
+    if (t.dataset.f === 'date' && e.type === 'change') { S_.el.querySelector('.srch-form').innerHTML = srchFormHTML(); S_.el.querySelector('[data-f=from]')?.focus(); }
+    return;
+  }
+  if (e.type !== 'change') return;
+  if (t.dataset.c === 'row') { const i = +t.dataset.i; t.checked ? S_.checked.add(i) : S_.checked.delete(i); t.closest('.cmp-row').classList.toggle('on', t.checked); drawSrchFoot(); }
+  else if (t.dataset.c === 'all') { srchHits().forEach(([, i]) => t.checked ? S_.checked.add(i) : S_.checked.delete(i)); S_.el.querySelector('.cmp-list').innerHTML = srchListHTML(); drawSrchFoot(); }
+}
+
 let _tt; function toast(html, icon = 'check', action, fn) {
   const t = $('#toast'); t.innerHTML = `${ic(icon)}<span>${html}</span>${action ? `<button>${action}</button>` : ''}`;
   if (action) t.querySelector('button').onclick = () => { fn(); t.classList.remove('show'); };
@@ -2441,6 +2744,7 @@ document.addEventListener('click', e => {
       case 'rotate': rotateLayout(); renderSettings(); return;
       case 'equalise': equalise(); return;
       case 'rail': railAction(a.dataset.r); return;
+      case 'search': S.active = pid || S.active; openSearch(cur(S.panes[S.active]).path); return;
       case 'sec': S.collapsed[a.dataset.k] = !S.collapsed[a.dataset.k]; render(); return;
       case 'grp': { const gr = S.groups.find(x => x.id === a.dataset.g); if (gr) gr.collapsed = !gr.collapsed; render(); return; }
       case 'newgroup': newGroup(); return;
@@ -2637,6 +2941,7 @@ document.addEventListener('keydown', e => {
   if (t.tagName === 'INPUT') return;
   if (ctrl && (e.key === 'k' || e.key === 'p')) { e.preventDefault(); return openPalette(); }
   if (ctrl && e.key === ',') { e.preventDefault(); return drawer.classList.contains('open') ? closeSettings() : openSettings(); }
+  if (ctrl && !e.shiftKey && e.key.toLowerCase() === 'f') { e.preventDefault(); return openSearch(tab.path); }
   if (e.key === 'Escape') { if (ctx.classList.contains('open')) return hideCtx(); if (drawer.classList.contains('open')) return closeSettings(); if (tab.sel.length) { tab.sel = []; tab.view === 'columns' ? render() : updateSelection(pid); } return; }
   if (ctrl && e.code === 'Backslash') { e.preventDefault(); return splitPane(pid, e.shiftKey ? 'col' : 'row'); }
   if (ctrl && e.key.toLowerCase() === 't') { e.preventDefault(); return addTab(pid); }
