@@ -587,6 +587,7 @@ fn main() {
     }
     // Never leave Windows pointing at a missing exe: repair or remove a broken takeover first.
     defexp::heal_on_start();
+    update::remove_old_copies();
     // Win+E is switched on but the catcher isn't running yet (e.g. right after an update).
     wine::ensure_running();
 
