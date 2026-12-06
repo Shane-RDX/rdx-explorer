@@ -69,7 +69,7 @@ While the repository is private, GitHub needs a token for this: create a fine-gr
 - **Kind of file**: CAD, Documents, Pictures, Video, Audio, Archives, Code (hover a chip for its extensions), plus any other extensions typed in (`nc, ipt`).
 - **Size** (at least / at most), **Date modified** (today, last 7 or 30 days, this year, more than a year ago, or between two dates), and **Containing text** (reads files up to 50 MB; slower).
 
-Results stop at 5,000. Double-click one to open it, or use its arrow button to show it in the pane. Tick results (or tick none to use all of them) and **Copy to…** or **Move to…** a folder open in a pane, a favourite, or a typed path. Same-named items go through the usual Replace / Keep both / Skip question; results from different folders that share a name are always kept as "name (2)" rather than replacing each other.
+Results stop at 5,000. Double-click one to open it, or use its arrow button to show it in the pane. Tick results (**Select all** or Ctrl A ticks every one, then untick any you don't want; ticking none uses all of them) and **Copy to…** or **Move to…** a folder open in a pane, a favourite, or a typed path. Same-named items go through the usual Replace / Keep both / Skip question; results from different folders that share a name are always kept as "name (2)" rather than replacing each other.
 
 ## Compare folders
 

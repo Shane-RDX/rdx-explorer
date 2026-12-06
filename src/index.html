@@ -2436,6 +2436,7 @@ function openSearch(path) {
     e.stopPropagation(); if (SRCH !== S_) return;
     if (e.key === 'Escape') { e.preventDefault(); if (S_.dest) { S_.dest = null; return drawSrchDest(); } return closeSearch(); }
     if (e.key === 'Enter' && e.target.dataset.c === 'destpath') { e.preventDefault(); srchTransfer(e.target.value); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a' && !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a' && e.target.type === 'checkbox')) { if (S_.rep && S_.rep.hits.length) { e.preventDefault(); srchSelectAll(); } }
   };
   addEventListener('keydown', S_.key, true);
   el.addEventListener('click', srchClick); el.addEventListener('input', srchInput); el.addEventListener('change', srchInput);
@@ -2507,7 +2508,7 @@ function srchListHTML() {
   if (!rep.hits.length) return notes + `<div class="cmp-msg">${ic('search')}<b>Nothing found</b><span>${plural(rep.scanned, 'item')} checked</span></div>`;
   const rows = srchHits(), shown = rows.slice(0, 3000), allOn = rows.every(([, i]) => S_.checked.has(i));
   const hd = (k, l) => `<button data-c="sort" data-k="${k}" class="${S_.sort.k === k ? 'on' : ''}">${l}${S_.sort.k === k ? (S_.sort.d > 0 ? ' ↑' : ' ↓') : ''}</button>`;
-  return notes + `<div class="cmp-row cmp-hd srch-row"><input type="checkbox" data-c="all" title="Tick everything found"${allOn ? ' checked' : ''}><span>${hd('name', 'Name')}</span><span>${hd('rel', 'Folder')}</span><span>${hd('size', 'Size')}</span><span>${hd('mtime', 'Modified')}</span><span></span></div>`
+  return notes + `<div class="cmp-row cmp-hd srch-row"><input type="checkbox" data-c="all" title="Select all: tick every result"${allOn ? ' checked' : ''}><span>${hd('name', 'Name')}</span><span>${hd('rel', 'Folder')}</span><span>${hd('size', 'Size')}</span><span>${hd('mtime', 'Modified')}</span><span></span></div>`
     + shown.map(([h, i]) => srchRowHTML(h, i)).join('')
     + (rows.length > shown.length ? `<div class="cmp-more">Showing 3,000 of ${rows.length.toLocaleString()}. Tick-all, Copy and Move still cover all of them.</div>` : '');
 }
@@ -2531,7 +2532,9 @@ function drawSrchFoot() {
   const S_ = SRCH; if (!S_) return;
   const rep = S_.rep, busy = !!S_.busy, n = rep ? (S_.checked.size || rep.hits.length) : 0, what = S_.checked.size ? `${n.toLocaleString()} ticked` : `all ${n.toLocaleString()}`;
   const dis = !rep || !rep.hits.length || busy ? ' disabled' : '';
-  S_.el.querySelector('.cmp-foot').innerHTML = `<div class="cmp-selbar">${rep && rep.hits.length ? (S_.checked.size ? `<span><b>${S_.checked.size.toLocaleString()}</b> ticked</span><button data-c="none" class="cmp-link"${busy ? ' disabled' : ''}>Clear</button>` : `<span class="cmp-hint">${plural(rep.hits.length, 'result')}${rep.hits.length > 1 ? ' · tick some to copy or move just those' : ''}</span>`) : `<span class="cmp-hint">Double-click a result to open it</span>`}</div>
+  const allOn = rep && rep.hits.length && S_.checked.size === rep.hits.length;
+  const selAll = rep && rep.hits.length && !allOn ? `<button data-c="selall"${busy ? ' disabled' : ''} title="Tick every result (Ctrl A)">${ic('check')}Select all ${rep.hits.length.toLocaleString()}</button>` : '';
+  S_.el.querySelector('.cmp-foot').innerHTML = `<div class="cmp-selbar">${rep && rep.hits.length ? (S_.checked.size ? `<span><b>${S_.checked.size.toLocaleString()}</b> of ${rep.hits.length.toLocaleString()} ticked</span>${selAll}<button data-c="none" class="cmp-link"${busy ? ' disabled' : ''}>${allOn ? 'Untick all' : 'Clear'}</button>` : `<span class="cmp-hint">${plural(rep.hits.length, 'result')}</span>${selAll}`) : `<span class="cmp-hint">Double-click a result to open it</span>`}</div>
     <div class="cmp-sync"><button data-c="dest" data-copy="1"${dis}>${ic('copy')}Copy ${what} to…</button><button data-c="dest" data-copy="0" class="pri"${dis}>${ic('moveR')}Move ${what} to…</button></div>`;
   drawSrchDest();
 }
@@ -2595,6 +2598,12 @@ function srchShow(i, into) {
   if (into) go(tab, p); else { go(tab, p.slice(0, -1)); tab.sel = [p.at(-1)]; }
   render();
 }
+/** Ticks every result, including any past the 3,000 shown; untick single rows afterwards. */
+function srchSelectAll() {
+  const S_ = SRCH; if (!S_ || !S_.rep || S_.busy) return;
+  S_.rep.hits.forEach((_, i) => S_.checked.add(i));
+  const sc = S_.el.querySelector('.cmp-list'), top = sc.scrollTop; sc.innerHTML = srchListHTML(); sc.scrollTop = top; drawSrchFoot();
+}
 function srchClick(e) {
   const S_ = SRCH; if (!S_) return;
   if (S_.dest && !e.target.closest('.srch-dest, [data-c=dest]')) { S_.dest = null; drawSrchDest(); }
@@ -2608,6 +2617,7 @@ function srchClick(e) {
     case 'clear': S_.f = srchBlank(); return drawSearch(true);
     case 'sort': S_.sort = {k: b.dataset.k, d: S_.sort.k === b.dataset.k ? -S_.sort.d : 1}; S_.el.querySelector('.cmp-list').innerHTML = srchListHTML(); return;
     case 'none': S_.checked.clear(); S_.el.querySelector('.cmp-list').innerHTML = srchListHTML(); return drawSrchFoot();
+    case 'selall': return srchSelectAll();
     case 'show': e.preventDefault(); return srchShow(+b.dataset.i);
     case 'dest': S_.dest = S_.dest && S_.dest.copy === (b.dataset.copy === '1') ? null : {copy: b.dataset.copy === '1'}; drawSrchDest(); S_.el.querySelector('.srch-dest input')?.focus(); return;
     case 'to': return srchTransfer(b.dataset.p);
