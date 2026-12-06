@@ -34,8 +34,47 @@ Function RdxGuiInit
   Call RdxPrepare
 FunctionEnd
 
+; Before the files are replaced, the installed exe is renamed out of the way. Windows lets a
+; running exe be renamed, so even a copy that couldn't be closed (one running as administrator,
+; or held open by another program) no longer blocks the update: Tauri's "is it running?" check
+; looks for rdx-explorer.exe, which isn't there any more, and the new one is written in its place.
+; The old file is deleted at the end, or at the next sign-in if it's still in use.
+Var RdxMovedTo
+
+Function RdxMoveOldExe
+  Push $0
+  StrCpy $RdxMovedTo ""
+  ${If} ${FileExists} "$INSTDIR\rdx-explorer.exe"
+    System::Call 'kernel32::GetTickCount() i .r0'
+    ClearErrors
+    Rename "$INSTDIR\rdx-explorer.exe" "$INSTDIR\rdx-explorer.old-$0.exe"
+    ${IfNot} ${Errors}
+      StrCpy $RdxMovedTo "$INSTDIR\rdx-explorer.old-$0.exe"
+    ${EndIf}
+  ${EndIf}
+  Pop $0
+FunctionEnd
+
+Function RdxDeleteOldExes
+  Push $0
+  Push $1
+  FindFirst $0 $1 "$INSTDIR\rdx-explorer.old-*.exe"
+  ${DoWhile} $1 != ""
+    Delete /REBOOTOK "$INSTDIR\$1"
+    FindNext $0 $1
+  ${Loop}
+  FindClose $0
+  Pop $1
+  Pop $0
+FunctionEnd
+
 ; Cancelled: put the switches back on the copy that's still installed.
 Function RdxAbort
+  ; Renamed but the new exe never arrived: put the old one back.
+  ${If} $RdxMovedTo != ""
+  ${AndIfNot} ${FileExists} "$INSTDIR\rdx-explorer.exe"
+    Rename "$RdxMovedTo" "$INSTDIR\rdx-explorer.exe"
+  ${EndIf}
   ${If} $RdxPrepared = 1
   ${AndIf} ${FileExists} "$INSTDIR\rdx-explorer.exe"
     ExecWait '"${RDX_TMP_EXE}" --finish-update "$INSTDIR\rdx-explorer.exe"'
@@ -45,9 +84,11 @@ FunctionEnd
 ; Silent installs (/S) have no GUI init, so prepare here too (does nothing if already done).
 !macro NSIS_HOOK_PREINSTALL
   Call RdxPrepare
+  Call RdxMoveOldExe
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL
+  Call RdxDeleteOldExes
   ExecWait '"$INSTDIR\rdx-explorer.exe" --finish-update "$INSTDIR\rdx-explorer.exe"'
 !macroend
 

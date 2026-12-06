@@ -56,7 +56,7 @@ You can also open `src/index.html` straight in a browser to try the UI in demo m
 
 ## Updating
 
-Customise → About shows the version and a **Check for updates** button. It asks GitHub for the latest release; if there is a newer one, **Download and install** fetches the setup exe and runs it quietly — RDX Explorer closes, updates, and reopens, keeping the Replace File Explorer switches. The app also checks once a day when it starts and shows a small notice if something newer is out (switch off under About).
+Customise → About shows the version and a **Check for updates** button. It asks GitHub for the latest release; if there is a newer one, **Download and install** fetches the setup exe and runs it quietly — RDX Explorer closes, updates, and reopens, keeping the Replace File Explorer switches. The installer renames the old exe out of the way before writing the new one, so a copy it can't close (for example one running as administrator) no longer stops the update; the old file is deleted afterwards. The app also checks once a day when it starts and shows a small notice if something newer is out (switch off under About).
 
 While the repository is private, GitHub needs a token for this: create a fine-grained personal access token with read-only **Contents** on rdx-explorer and paste it under About → GitHub token. Once the repository is public no token is needed.
 

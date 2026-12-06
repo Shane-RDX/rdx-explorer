@@ -271,7 +271,7 @@ fn installed_exe() -> PathBuf {
 }
 
 /// Download the setup exe to %TEMP% (progress as "update-progress" events), then run it in
-/// passive mode and start the installed copy once it's done. This app is closed by the installer.
+/// passive mode and start the installed copy once it's done. This app closes itself straight after.
 #[tauri::command]
 pub async fn update_install(app: AppHandle, token: Option<String>, asset_url: String, name: String, size: u64) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
@@ -320,10 +320,29 @@ pub async fn update_install(app: AppHandle, token: Option<String>, asset_url: St
             .creation_flags(CREATE_NO_WINDOW)
             .spawn()
             .map_err(|e| format!("Couldn't start the installer: {e}"))?;
+        // Close this window ourselves rather than leave it to the installer, which can't always.
+        let app2 = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(1500));
+            app2.exit(0);
+        });
         Ok(())
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+/// The installer renames the old exe to "rdx-explorer.old-<n>.exe" before writing the new one
+/// (see windows/hooks.nsh). Delete any it couldn't, now that they are no longer running.
+pub fn remove_old_copies() {
+    let Some(dir) = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf())) else { return };
+    let Ok(rd) = std::fs::read_dir(&dir) else { return };
+    for e in rd.flatten() {
+        let name = e.file_name().to_string_lossy().to_lowercase();
+        if name.starts_with("rdx-explorer.old-") && name.ends_with(".exe") {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
 }
 
 #[cfg(test)]
