@@ -30,12 +30,10 @@ The build lands in `src-tauri/target/release/`:
 ## Build on GitHub (no local tools needed)
 
 - **Test build:** Actions → **Build Windows** → **Run workflow**. When it finishes, download **rdx-explorer-windows** from the run's Artifacts (kept 90 days).
-- **Release:** bump `version` in `src-tauri/tauri.conf.json` and `package.json`, commit, then tag and push:
-  ```
-  git tag v0.1.0
-  git push origin v0.1.0
-  ```
-  The exe and installers are attached to a new release on the **Releases** page.
+- **Release:** bump `version` in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml` (the app shows the Cargo one), commit and push to `main`. GitHub sees the new version, builds it and publishes release `v<version>` by itself. A push that doesn't change the version builds nothing.
+  - Creating a release by hand on the **Releases** page, or pushing a `v*` tag, still works too.
+
+The exe and installers are attached to a new release on the **Releases** page.
 
 The exe isn't code-signed, so Windows SmartScreen will warn on first run — click **More info → Run anyway**.
 

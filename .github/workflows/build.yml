@@ -1,17 +1,53 @@
 name: Build Windows
 
-# Run manually from the Actions tab (download from the run's Artifacts),
-# or push a version tag like v0.1.0 to also publish a GitHub Release.
+# When it runs:
+# - A push to main whose version (package.json) has no release yet: builds and publishes
+#   release v<version>, creating the tag. So releasing is just: bump the version, push to main.
+# - A version tag pushed, or a release created on GitHub's Releases page: builds and attaches
+#   the files to that release.
+# - Run by hand from the Actions tab: a test build of any branch; download it from the run's
+#   Artifacts. Nothing is published.
+# A push to main that doesn't change the version builds nothing.
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     tags: ['v*']
 
 permissions:
   contents: write
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.v.outputs.build }}
+      tag: ${{ steps.v.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: v
+        name: Decide whether to build and release
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+            echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+          elif [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          else
+            tag="v$(node -p "require('./package.json').version")"
+            if git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
+              echo "$tag is already released: nothing to build."
+            else
+              echo "New version $tag: building and releasing."
+              echo "build=true" >> "$GITHUB_OUTPUT"
+              echo "tag=$tag" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+
   build:
+    needs: check
+    if: needs.check.outputs.build == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -39,11 +75,14 @@ jobs:
             src-tauri/target/release/rdx-explorer.exe
             src-tauri/target/release/bundle/nsis/*.exe
 
+      # Creates the tag and release when they don't exist yet (a version pushed to main).
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: needs.check.outputs.tag != ''
         uses: softprops/action-gh-release@v2
         with:
-          name: RDX Explorer ${{ github.ref_name }}
+          tag_name: ${{ needs.check.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: RDX Explorer ${{ needs.check.outputs.tag }}
           generate_release_notes: true
           files: |
             src-tauri/target/release/rdx-explorer.exe
