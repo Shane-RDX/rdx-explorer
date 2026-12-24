@@ -185,6 +185,11 @@ body.resizing *{pointer-events:none!important}
 
 /* details */
 .thead,.row{display:grid;grid-template-columns:minmax(0,1fr) 150px 120px 84px;align-items:center;gap:10px}
+.thead.x,.row.x{grid-template-columns:minmax(160px,1fr) 150px 120px 84px var(--x);min-width:min-content}
+.c-genre,.c-comment,.c-stars{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.c-stars{letter-spacing:1px}
+.row .c-stars{color:var(--accent)}
+.row.sel .c-genre,.row.sel .c-comment{color:color-mix(in srgb,var(--text) 70%,var(--muted))}
 .thead{position:sticky;top:0;z-index:2;height:30px;padding:0 16px;background:color-mix(in srgb,var(--panel) calc(var(--pa) + 15%),transparent);backdrop-filter:blur(var(--blur));border-bottom:1px solid var(--line)}
 .thead button{border:0;background:transparent;text-align:left;font-size:11px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;color:var(--muted);cursor:pointer;padding:0;display:flex;align-items:center;gap:4px;white-space:nowrap}
 .thead button:hover{color:var(--text)}
@@ -217,6 +222,9 @@ body.resizing *{pointer-events:none!important}
 .row.sel .c-date,.row.sel .c-type,.row.sel .c-size{color:color-mix(in srgb,var(--text) 70%,var(--muted))}
 .rename{width:100%;height:calc(var(--row-h) - 8px);padding:0 6px;border-radius:5px;border:1px solid var(--accent);background:var(--panel);outline:none}
 @container (max-width:640px){.thead,.row{grid-template-columns:minmax(0,1fr) 130px 76px}.thead .c-type,.row .c-type{display:none}}
+@container (max-width:900px){.thead.x,.row.x{grid-template-columns:minmax(160px,1fr) 130px 76px var(--x)}.thead.x .c-type,.row.x .c-type{display:none}}
+@container (max-width:680px){.thead.x,.row.x{grid-template-columns:minmax(140px,1fr) 70px var(--x)}.thead.x .c-date,.row.x .c-date{display:none}}
+@container (max-width:560px){.thead.x,.row.x{grid-template-columns:minmax(130px,1fr) var(--x)}.thead.x .c-size,.row.x .c-size{display:none}}
 @container (max-width:440px){.thead,.row{grid-template-columns:minmax(0,1fr) 70px}.thead .c-date,.row .c-date{display:none}
   .filter input{width:30px;padding-right:0}.filter input:focus{width:120px}}
 @container (max-width:330px){.seg{display:none}.toolbar .nav-fwd{display:none}}
@@ -808,6 +816,7 @@ const API = TAURI ? (() => {
     syncCopy: (id, jobs) => inv('sync_copy', {id, jobs}),
     clashes: (srcs, dest) => inv('transfer_clashes', {srcs, dest}),
     readText: path => inv('read_text', {path}),
+    tags: paths => inv('read_tags', {paths}),
     dirSize: path => inv('dir_size', {path}),
     watch: paths => inv('watch_dirs', {paths}),
     mkfile: path => inv('make_file', {path}),
@@ -898,6 +907,7 @@ const API = TAURI ? (() => {
     syncCopy: (id, jobs) => { let c = 0; for (const j of jobs) { const [d, a] = parentOf(j.src), n = d && d.children[a], dd = node(j.dest); if (n && dd) { dd.children[a] = clone(n); c++; } } return ok({count: c, cancelled: false}); },
     transfer: (id, srcs, dest, copy, mode) => { const dd = node(dest); let c = 0; for (const s of srcs) { const [d, a] = parentOf(s); const n = d.children[a]; if (!n || (!copy && d === dd)) continue; const taken = d !== dd && dd.children[a]; if (taken && mode === 'skip') continue; const nm = taken && mode === 'replace' ? a : uniqueName(new Set(Object.keys(dd.children)), a); const m = copy ? clone(n) : n; m.name = nm; dd.children[nm] = m; if (!copy) delete d.children[a]; c++; } return ok({count: c, cancelled: false}); },
     readText: p => ok(fakeText(node(p))),
+    tags: paths => ok(paths.map(p => { const k = hash(splitPath(p).at(-1)); return {genre:['House','Drum & Bass','Hip Hop','Disco'][k % 4], comment:String(1 + k % 5), stars:0}; })),
     dirSize: p => { const t = {bytes:0, files:0, dirs:-1}; (function w(n) { if (n.type === 'dir') { t.dirs++; Object.values(n.children).forEach(w); } else { t.files++; t.bytes += n.size; } })(node(p)); return ok(t); },
     watch: () => ok(),
     on: () => {},
@@ -1109,7 +1119,7 @@ const PRESETS = {
   six:{label:'Six', spec:['col',['row','p','p','p'],['row','p','p','p']]},
 };
 const miniIcon = (spec, top = true) => spec === 'p' ? (top ? '<span class="mini"><i></i></span>' : '<i></i>') : `<span class="mini m-${spec[0]}">${spec.slice(1).map(s => miniIcon(s, false)).join('')}</span>`;
-const DEFAULT_SETTINGS = {theme:'midnight', accent:'#6c8cff', density:'cozy', radius:12, fontSize:13, glass:true, showHidden:false, millerW:220, sidebar:true, preview:true, sidebarW:232, previewW:300, gap:8, defaultView:'details', folderStyle:'accent', uiScale:100, rowH:32, iconSize:18, tileSize:104, gridR:2, gridC:3, rail:'center', nativeMenu:true, status:false, sideFs:13, sideRow:32, sideIcon:16, sideBars:true, bg:'aurora', panelStyle:'glass', rdxLogo:true, terminal:false, termH:260, termShell:'powershell', termFollow:false, sysmon:true, clash:'ask', custom:{}, userThemes:{}, glowAmt:100, font:'inter', updateCheck:true, ghToken:''};
+const DEFAULT_SETTINGS = {theme:'midnight', accent:'#6c8cff', density:'cozy', radius:12, fontSize:13, glass:true, showHidden:false, millerW:220, sidebar:true, preview:true, sidebarW:232, previewW:300, gap:8, defaultView:'details', cols:[], folderStyle:'accent', uiScale:100, rowH:32, iconSize:18, tileSize:104, gridR:2, gridC:3, rail:'center', nativeMenu:true, status:false, sideFs:13, sideRow:32, sideIcon:16, sideBars:true, bg:'aurora', panelStyle:'glass', rdxLogo:true, terminal:false, termH:260, termShell:'powershell', termFollow:false, sysmon:true, clash:'ask', custom:{}, userThemes:{}, glowAmt:100, font:'inter', updateCheck:true, ghToken:''};
 const DENSITY = {compact:{rowH:26, iconSize:16, tileSize:88}, cozy:{rowH:32, iconSize:18, tileSize:104}, roomy:{rowH:40, iconSize:22, tileSize:128}};
 const Z = () => S.settings.uiScale / 100;
 
@@ -1215,13 +1225,74 @@ function listDir(path, tab) {
     date:(a, b) => a.mtime - b.mtime,
     size:(a, b) => (a.type === 'dir' ? 0 : a.size) - (b.type === 'dir' ? 0 : b.size),
     type:(a, b) => typeLabel(a).localeCompare(typeLabel(b)) || a.name.localeCompare(b.name),
-  }[sort.k];
-  items.sort((a, b) => (a.type === b.type ? 0 : a.type === 'dir' ? -1 : 1) || cmp(a, b) * sort.d);
+  }[sort.k] || ((a, b) => a.name.localeCompare(b.name, undefined, {numeric:true, sensitivity:'base'}));
+  // Tag columns: files with nothing in that column stay at the bottom in both directions.
+  const col = shownCols().find(c => c.k === sort.k);
+  const tagCmp = col && ((a, b) => { const x = col.val(metaOf(path, a)), y = col.val(metaOf(path, b)); return !x || !y ? !x - !y || cmp(a, b) : String(x).localeCompare(String(y), undefined, {numeric:true, sensitivity:'base'}) * sort.d || cmp(a, b); });
+  items.sort((a, b) => (a.type === b.type ? 0 : a.type === 'dir' ? -1 : 1) || (tagCmp ? tagCmp(a, b) : cmp(a, b) * sort.d));
   // Grouped: order by group first (stable sort keeps the sort above inside each group).
   const g = tab && tab.group && GROUPS[tab.group];
   if (g) { const r = new Map(items.map(n => [n, g.of(n)[0]])); items.sort((a, b) => { const x = r.get(a), y = r.get(b); return x < y ? -1 : x > y ? 1 : 0; }); }
   return items;
 }
+
+/* ================= music tag columns ================= */
+// Optional Details columns, read from the files themselves. `val` is what's shown and sorted on.
+const TAG_COLS = [
+  {k:'genre', label:'Genre', width:'minmax(64px,110px)', val:m => m?.genre || ''},
+  {k:'comment', label:'Comments', width:'minmax(84px,180px)', val:m => m?.comment || ''},
+  // A comment that starts with a lone 1–5 is a hand-given rating and wins over the file's rating tag.
+  {k:'stars', label:'Rating', width:'78px', val:m => Number(/^\s*([1-5])(?![\w.,:\/])/.exec(m?.comment || '')?.[1] || m?.stars || 0)},
+];
+const AUDIO_EXTS = new Set(['mp3','aif','aiff','aifc','wav','flac','m4a','m4b','mp4','aac','ogg','oga','opus','ape','wv','mpc','spx']);
+const shownCols = () => TAG_COLS.filter(c => (S.settings.cols || []).includes(c.k));
+const META = new Map(); // full path → {stamp, tags}
+const stampOf = n => n.size + ':' + n.mtime;
+const metaOf = (path, n) => { const m = META.get(pathStr([...path, n.name])); return m && m.stamp === stampOf(n) ? m.tags : null; };
+let _tagQ = [], _tagBusy = false;
+/* Queues the audio files that haven't been read yet (or changed since), then reads them in small batches. */
+function wantTags(path, items) {
+  if (!shownCols().length) return;
+  for (const n of items) {
+    if (n.type === 'dir' || !AUDIO_EXTS.has(n.ext)) continue;
+    const p = pathStr([...path, n.name]), stamp = stampOf(n);
+    if (META.get(p)?.stamp === stamp) continue;
+    META.set(p, {stamp, tags:null}); _tagQ.push(p);
+  }
+  if (!_tagBusy && _tagQ.length) pumpTags();
+}
+async function pumpTags() {
+  _tagBusy = true;
+  while (_tagQ.length) {
+    const batch = _tagQ.splice(0, 50);
+    try { (await API.tags(batch)).forEach((t, i) => { const m = META.get(batch[i]); if (m) m.tags = t; }); }
+    catch (e) { batch.forEach(p => META.delete(p)); _tagQ.length = 0; break; }
+    scheduleTagRender();
+  }
+  _tagBusy = false;
+}
+// Only the panes showing the columns are redrawn, and never over a rename or a selection box.
+let _tagT = 0;
+function scheduleTagRender() {
+  if (_tagT) return;
+  _tagT = setTimeout(() => {
+    _tagT = 0;
+    for (const id of leafIds(S.layout)) {
+      const tab = cur(S.panes[id]); if (tab.view !== 'details') continue;
+      if (tab.renaming || document.querySelector('.marquee')) { scheduleTagRender(); continue; }
+      renderPaneBody(id);
+    }
+  }, 120);
+}
+function toggleCol(k) {
+  const on = new Set(S.settings.cols || []); on.has(k) ? on.delete(k) : on.add(k);
+  S.settings.cols = TAG_COLS.map(c => c.k).filter(c => on.has(c));
+  // Don't stay sorted by a column that's no longer there.
+  if (!on.has(k)) for (const p of Object.values(S.panes)) for (const t of p.tabs) if (t.sort.k === k) t.sort = {k:'name', d:1};
+  render();
+}
+const colMenu = () => '<div class="cxh">Music columns</div>' + TAG_COLS.map(c => cxb('togglecol', (S.settings.cols || []).includes(c.k) ? 'check' : 'blank', c.label, '', '', `data-k="${c.k}"`)).join('');
+function colCtx(e, pid) { CTX = {pid, colPath: cur(S.panes[pid]).path, name: null}; showCtx(e.clientX, e.clientY, colMenu()); }
 
 /* ================= group by ================= */
 // Each grouping returns [rank, label] for an item; groups show in rank order.
@@ -1615,11 +1686,14 @@ function bodyHTML(pid, tab) {
     return gridHTML(items, tab, last);
   }
   const arrow = k => tab.sort.k === k ? `<svg class="i" viewBox="0 0 24 24" style="width:11px;height:11px;transform:rotate(${tab.sort.d > 0 ? 180 : 0}deg)"><path d="${I.chevD}"/></svg>` : '';
-  const th = [['name','Name','c-name'],['date','Modified','c-date'],['type','Type','c-type'],['size','Size','c-size']].map(([k, l, c]) => `<button class="${c} ${tab.sort.k === k ? 'on' : ''}" data-act="sort" data-k="${k}">${l}${arrow(k)}</button>`).join('');
-  const row = n => `<div class="row ${tab.sel.includes(n.name) ? 'sel' : ''} ${isCut(tab.path, n.name)}" data-item="${esc(n.name)}" data-col="${last}" draggable="true">${nameCell(n, tab.path, tab)}<span class="c-date">${fmtDate(n.mtime)}</span><span class="c-type">${typeLabel(n)}</span><span class="c-size">${n.type === 'dir' ? itemsLabel([...tab.path, n.name]) : fmtSize(n.size)}</span></div>`;
+  const cols = shownCols(), x = cols.length ? ` x" style="--x:${cols.map(c => c.width).join(' ')}` : '';
+  wantTags(tab.path, items);
+  const extra = n => { const m = cols.length && metaOf(tab.path, n); return cols.map(c => { const v = c.val(m); return c.k === 'stars' ? `<span class="c-stars"${v ? ` title="${v} of 5"` : ''}>${'★'.repeat(v)}</span>` : `<span class="c-${c.k}" title="${esc(v)}">${esc(v)}</span>`; }).join(''); };
+  const th = [['name','Name','c-name'],['date','Modified','c-date'],['type','Type','c-type'],['size','Size','c-size'],...cols.map(c => [c.k, c.label, 'c-' + c.k])].map(([k, l, c]) => `<button class="${c} ${tab.sort.k === k ? 'on' : ''}" data-act="sort" data-k="${k}">${l}${arrow(k)}</button>`).join('');
+  const row = n => `<div class="row ${tab.sel.includes(n.name) ? 'sel' : ''} ${isCut(tab.path, n.name)}${x}" data-item="${esc(n.name)}" data-col="${last}" draggable="true">${nameCell(n, tab.path, tab)}<span class="c-date">${fmtDate(n.mtime)}</span><span class="c-type">${typeLabel(n)}</span><span class="c-size">${n.type === 'dir' ? itemsLabel([...tab.path, n.name]) : fmtSize(n.size)}</span>${extra(n)}</div>`;
   const runs = items.length && groupRuns(items, tab);
   const rows = !items.length ? emptyHTML(tab, tab.path) : runs ? runs.map(r => groupHead(r.label, r.items.length) + r.items.map(row).join('')).join('') : items.map(row).join('');
-  return `<div class="thead">${th}</div><div class="rows">${rows}</div>`;
+  return `<div class="thead${x}">${th}</div><div class="rows">${rows}</div>`;
 }
 function gridHTML(items, tab, last) {
     return `<div class="grid">${items.map(n => { const tag = S.tags[[...tab.path, n.name].join('/')];
@@ -1944,7 +2018,8 @@ function sortCtx(x, y, pid) {
     cxb('sortdir', tick(tab.sort.d > 0), 'Ascending', '', '', 'data-d="1"') + cxb('sortdir', tick(tab.sort.d < 0), 'Descending', '', '', 'data-d="-1"') +
     '<hr><div class="cxh">Group by</div>' + cxb('groupby', tick(!tab.group), 'None', '', '', 'data-g=""') +
     Object.entries(GROUPS).map(([k, g]) => cxb('groupby', tick(tab.group === k), g.label, '', '', `data-g="${k}"`)).join('') +
-    (tab.view === 'columns' ? '<div class="cxh" style="text-transform:none;letter-spacing:0">Groups show in Details and Grid views</div>' : ''));
+    (tab.view === 'columns' ? '<div class="cxh" style="text-transform:none;letter-spacing:0">Groups show in Details and Grid views</div>' : '') +
+    (tab.view === 'details' ? '<hr>' + colMenu() : ''));
 }
 function groupCtx(e, gid) {
   CTX = {pid: S.active, colPath: [], name: null, gid};
@@ -1976,6 +2051,7 @@ ctx.addEventListener('click', e => {
     case 'sortby': tab.sort = {k: b.dataset.k, d: tab.sort.d}; render(); break;
     case 'sortdir': tab.sort = {k: tab.sort.k, d: +b.dataset.d}; render(); break;
     case 'groupby': tab.group = b.dataset.g || null; render(); break;
+    case 'togglecol': toggleCol(b.dataset.k); break;
     case 'pastein': if (CLIP) { const c = CLIP; if (c.mode === 'cut') CLIP = null; transfer(c.src, c.names, full, c.mode === 'copy'); } break;
     case 'newfile': newFile(pid); break;
     case 'term': API.terminal(pathStr(full)).catch(fail); break;
@@ -2858,6 +2934,7 @@ document.addEventListener('contextmenu', e => {
   S.active = pid;
   const qs = e.target.closest('[data-act="qshell"]'); if (qs) { const sh = qs.dataset.sh, nm = sh === 'cmd' ? 'Command Prompt' : 'PowerShell'; CTX = {pid, colPath: cur(S.panes[pid]).path, name:null, sh}; return showCtx(e.clientX, e.clientY, cxb('qshell', 'term', 'Open ' + nm + ' here') + cxb('qshelladmin', 'shield', 'Open ' + nm + ' as administrator')); }
   const tabEl = e.target.closest('.tab[data-i]'); if (tabEl) return tabCtx(e, pid, +tabEl.dataset.i);
+  if (e.target.closest('.thead')) { colCtx(e, pid); return renderChrome(); }
   const item = e.target.closest('[data-item]'), tab = cur(S.panes[pid]);
   // Windows menu by default; Shift + right-click gives the other one (swappable in Customise).
   const useNative = TAURI && (S.settings.nativeMenu !== e.shiftKey);

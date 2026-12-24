@@ -149,6 +149,7 @@ fn app_version() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }
 mod shell;
+mod tags;
 mod compare;
 mod search;
 mod term;
@@ -608,7 +609,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             init, drives, list_dir, open_path, reveal, rename_path, make_dir, trash_paths, transfer, transfer_clashes,
             transfer_control, sync_copy, compare_folders, search_folder,
-            read_text, dir_size, watch_dirs, shell_menu, drag_out, properties, network_drive_dialog, open_terminal, make_file,
+            read_text, tags::read_tags, dir_size, watch_dirs, shell_menu, drag_out, properties, network_drive_dialog, open_terminal, make_file,
             term::term_open, term::term_write, term::term_resize, term::term_close,
             defexp::default_explorer_status, defexp::set_open_folders, defexp::set_win_e,
             defexp::repair_default_explorer, places::cloud_places, app_version, sysmon::sys_stats, locks::locked_by,
